@@ -1,0 +1,127 @@
+[
+  {
+    "file": "plano.html",
+    "bytes": 87244,
+    "sha256": "04e26d75abca75dc63444ce09314113580817e5aa0139e16a0b4eaf0d356a209"
+  },
+  {
+    "file": "plano-desenvolvimento.pdf",
+    "bytes": 6731440,
+    "sha256": "d41cc455609f6a6287ab49adfc1da8795537c2bdc1b263d72f8ebd0e21b98f49"
+  },
+  {
+    "file": "LEIA-ME.txt",
+    "bytes": 1520,
+    "sha256": "354739da6693a40c1f43a01b4170c091f762e53482c07cdea28906b47041be8b"
+  },
+  {
+    "file": "prompts-imagens.txt",
+    "bytes": 5336,
+    "sha256": "d85371f3851831ef25c75c685fe95f0a9e50bb84f8f3dadca54117f2370946a2"
+  },
+  {
+    "file": "coleta-somente-leitura.ps1",
+    "bytes": 4206,
+    "sha256": "21c19104eecdadd7c2e10b1135aa91e5a270b664fe6069f9c37440ed79ff0688"
+  },
+  {
+    "file": "imagens/01-widget.png",
+    "bytes": 1810496,
+    "sha256": "cea3055feada3f09addb4c3f754e1982a0838ae22ca364b330edfab9424b5d58"
+  },
+  {
+    "file": "imagens/02-curvas.png",
+    "bytes": 1662214,
+    "sha256": "0871fa53eb4a353f539078c2efb1f2f3b472134c79492400893f7b7d46e74e95"
+  },
+  {
+    "file": "imagens/03-iluminacao.png",
+    "bytes": 1803525,
+    "sha256": "82b5f62e6f587bfe4d45b9c7f66279e7a492547e9609163e23caaec7e2496d6d"
+  },
+  {
+    "file": "evidencias/amostras-observacionais.json",
+    "bytes": 11485,
+    "sha256": "88f42b88df0f0cf9797d926df2b4b286be8b7751c6becb048a54792136a49e33"
+  },
+  {
+    "file": "evidencias/contexto-investigacao.json",
+    "bytes": 2059,
+    "sha256": "50dff4db895e449f43503223ed5cc0f2065085b5876f42117643f764eae341ba"
+  },
+  {
+    "file": "evidencias/foto-gabinete.jpg",
+    "bytes": 208022,
+    "sha256": "475980ab3075af531fc61f8958d880de7e092f6f2e82197a62d604906d6b061f"
+  },
+  {
+    "file": "evidencias/index.xml",
+    "bytes": 742,
+    "sha256": "f5b3a1d34d4367f6bea81222aa9b567e715448672c08764a19f65a566e7d8b1e"
+  },
+  {
+    "file": "evidencias/inventario.json",
+    "bytes": 5424,
+    "sha256": "a2a876fe95a9fb125d957413ed7d5545584d61fee966b18f3edce304cfa4dced"
+  },
+  {
+    "file": "evidencias/location.xml",
+    "bytes": 504,
+    "sha256": "7249eb200f69a75e3870e03c09af873af4110bdb55930663544460aee955fe27"
+  },
+  {
+    "file": "evidencias/Profile-0.xml",
+    "bytes": 24236,
+    "sha256": "91ea90d5c41d77374b76140f1daf49494e956a552c9849a0550f8b909115a27e"
+  },
+  {
+    "file": "evidencias/Profile-1.xml",
+    "bytes": 24236,
+    "sha256": "91ea90d5c41d77374b76140f1daf49494e956a552c9849a0550f8b909115a27e"
+  },
+  {
+    "file": "evidencias/resumo-amostras.json",
+    "bytes": 309,
+    "sha256": "340b85e2f94fcfc592cea0b3507bff278384defc0e57997b8f7be66f8b951f99"
+  },
+  {
+    "file": "evidencias/setupmode.xml",
+    "bytes": 199,
+    "sha256": "f45bcbbfa31ddd3666c7cabd77f2ea9bf42902af5cc421d89498f56f10d0ae06"
+  },
+  {
+    "file": "evidencias/validacao-relatorio.json",
+    "bytes": 12585,
+    "sha256": "4a6e219e238d8368d07924846ac24c02d40c5d842bf1f5827f6507bbd1549db1"
+  },
+  {
+    "file": "referencias/SuperIOHardware.cs.txt",
+    "bytes": 333582,
+    "sha256": "8e3ffdf8fd5203951e6e1eef6878ead366c14e08a36c37bdea877db5c6315f09"
+  },
+  {
+    "file": "referencias/lhm-IT87XX.cs.txt",
+    "bytes": 22023,
+    "sha256": "a3b08a3253ca1dc2744cb13d4798019f2221c5266ba7e6a546481cb4466c2d10"
+  },
+  {
+    "file": "referencias/lhm-readme.txt",
+    "bytes": 6048,
+    "sha256": "7531c78d168ae81944857ce4e046b9a778b659f11c50edb2e005a9f0cec26aed"
+  },
+  {
+    "file": "referencias/lhm-latest-release.json",
+    "bytes": 11943,
+    "sha256": "af85248bb807efbeb7fba8bb44fb526d1986b1e2bee187ed6bc50b8304234792"
+  },
+  {
+    "file": "referencias/openrgb-detector.cpp.txt",
+    "bytes": 2599,
+    "sha256": "3dd88151bf5ac7678cce3ede6df51dfa80ade3599626ab8290a3d4f044b47e49"
+  },
+  {
+    "file": "referencias/openrgb-supported-devices.txt",
+    "bytes": 436834,
+    "sha256": "9c5f1ddf4956d6f7d442d16d5eff10e002ed3b7f0b440189d6f9b0cfae50e262"
+  }
+]

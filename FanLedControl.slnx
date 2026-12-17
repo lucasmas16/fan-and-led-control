@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FanLed.Contracts/FanLed.Contracts.csproj" />
+    <Project Path="src/FanLed.Control/FanLed.Control.csproj" />
+    <Project Path="src/FanLed.Desktop/FanLed.Desktop.csproj" />
+    <Project Path="src/FanLed.Domain/FanLed.Domain.csproj" />
+    <Project Path="src/FanLed.Engine/FanLed.Engine.csproj" />
+    <Project Path="src/FanLed.Hardware.Lhm/FanLed.Hardware.Lhm.csproj" />
+    <Project Path="src/FanLed.Hardware.Nvidia/FanLed.Hardware.Nvidia.csproj" />
+    <Project Path="src/FanLed.Lighting/FanLed.Lighting.csproj" />
+    <Project Path="src/FanLed.Probe/FanLed.Probe.csproj" />
+    <Project Path="src/FanLed.Qualify/FanLed.Qualify.csproj" />
+    <Project Path="src/FanLed.Service/FanLed.Service.csproj" />
+    <Project Path="src/FanLed.Storage/FanLed.Storage.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FanLed.Engine.Tests/FanLed.Engine.Tests.csproj" />
+  </Folder>
+</Solution>

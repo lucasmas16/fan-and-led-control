@@ -1,0 +1,39 @@
+{
+  "data": "2026-12-04",
+  "fuso": "America/Sao_Paulo",
+  "escopo": "Investigacao, plano de desenvolvimento e imagens. Nenhum controle de hardware implementado ou aplicado.",
+  "informadoPeloUsuario": {
+    "gabinete": "NZXT H9 Elite",
+    "aioCodigo": "CLA15360",
+    "aioModeloConfirmadoEmFonteMSI": "MAG CORELIQUID A15 360",
+    "radiador": "superior",
+    "temperaturaCpuRelatadaC": 77,
+    "contextoTemperatura": "jogos, edicao, renderizacao ou outra carga",
+    "base": {"quantidade": 3, "sentido": "entrada"},
+    "lateral": {"quantidade": 3, "sentido": "entrada"},
+    "radiadorSuperior": {"quantidade": 3, "sentido": "saida"},
+    "traseira": {"quantidade": 1, "sentido": "saida"},
+    "conexoes": "Parte na controladora MSI; parte diretamente na placa-mae; correspondencia dos conectores ainda desconhecida"
+  },
+  "observacoesDaSessao": {
+    "cpuCargaInicialCimPercent": 72,
+    "gpuTemperaturaInicialNvidiaSmiC": 37.02,
+    "gpuPotenciaInicialW": 64.19,
+    "gpuUsoInicialPercent": 14,
+    "gpuFanPercentInformadoPeloDriver": 33,
+    "gccTela": "Atualizacao ja em andamento; AMD Chipset Driver com status Installing; agente nao iniciou nem interrompeu atualizacao",
+    "uiInterrompidaPeloUsuario": "Esc; nenhuma interacao de interface realizada posteriormente",
+    "cpuIgpuRamVrmTemperaturasAtuais": "Nao medidas nesta sessao",
+    "perfilGccSalvo": "Ultra Silent / Profile-0.xml / UserCustom",
+    "modoSalvo": "Voltage em oito entradas; nao comprova modo eletrico ativo",
+    "inputTemperaturaSalvo": "2 em oito entradas; identificador nao mapeado nesta sessao",
+    "revisaoFisicaPlaca": "Nao verificada; SMBIOS retorna x.x"
+  },
+  "limites": [
+    "Nao houve ensaio de repouso ou estresse controlado",
+    "A amostragem observacional inclui atividade do coletor e nao e simultanea ao pico de 77 C relatado",
+    "Nao houve leitura de PBO, PPT, TDC, EDC ou modo 105 W",
+    "Nao houve medicao de RPM da bomba e das ventoinhas do gabinete",
+    "Nao houve instalacao de drivers, calibracao ou comandos PWM, DC, RGB e BIOS pelo agente"
+  ]
+}

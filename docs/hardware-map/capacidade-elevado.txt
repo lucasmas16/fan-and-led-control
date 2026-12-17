@@ -1,0 +1,131 @@
+﻿Fan & LED Control · relatório de capacidade (somente leitura) · 04/12/2026 14:35:34
+Elevado: sim
+
+[nvml] NVIDIA NVML: Ready — 1 GPU(s)
+[lhm] LibreHardwareMonitor 0.9.6: Ready — 76 sensores (aguardando leitura)
+
+Estado após a leitura:
+   [nvml] Ready — 1 GPU(s)
+   [lhm] Ready — 76 sensores
+
+== AMD Radeon(TM) Graphics
+   Temperature GPU VR SoC                             55,0 °C            [55,0–56,0]      /gpu-amd/0/temperature/4
+   Load        D3D 3D                                  0,0 %             [0,0–0,0]        /gpu-amd/0/load/2
+   Load        D3D Compute 0                           0,0 %             [0,0–0,0]        /gpu-amd/0/load/3
+   Load        D3D Compute 1                           0,0 %             [0,0–0,0]        /gpu-amd/0/load/4
+   Load        D3D Copy                                0,0 %             [0,0–0,0]        /gpu-amd/0/load/5
+   Load        D3D High Priority 3D                    0,0 %             [0,0–0,0]        /gpu-amd/0/load/6
+   Load        D3D High Priority Compute               0,0 %             [0,0–0,0]        /gpu-amd/0/load/7
+   Load        D3D Security 1                          0,0 %             [0,0–0,0]        /gpu-amd/0/load/8
+   Load        D3D Timer 0                             0,0 %             [0,0–0,0]        /gpu-amd/0/load/9
+   Load        D3D Video Codec 0                       0,0 %             [0,0–0,0]        /gpu-amd/0/load/10
+   Load        D3D Video Decode 1                      0,0 %             [0,0–0,0]        /gpu-amd/0/load/11
+   Load        D3D Video JPEG 0                        0,0 %             [0,0–0,0]        /gpu-amd/0/load/12
+   Load        GPU Core                                0,0 %             [0,0–0,0]        /gpu-amd/0/load/0
+   Power       GPU Core                               30,0 W             [11,0–32,0]      /gpu-amd/0/power/0
+   Power       GPU SoC                                16,0 W             [15,0–17,0]      /gpu-amd/0/power/2
+== AMD Ryzen 5 9600X
+   Temperature CCD1 (Tdie)                            57,1 °C            [57,1–60,1]      /amdcpu/0/temperature/3
+   Temperature Core (Tctl/Tdie)                       61,8 °C            [61,8–64,4]      /amdcpu/0/temperature/2
+   Load        CPU Core #1                            69,6 %             [69,6–100,0]     /amdcpu/0/load/2
+   Load        CPU Core #10                            2,9 %             [0,0–24,2]       /amdcpu/0/load/11
+   Load        CPU Core #11                            4,3 %             [4,3–33,3]       /amdcpu/0/load/12
+   Load        CPU Core #12                            7,3 %             [7,3–33,3]       /amdcpu/0/load/13
+   Load        CPU Core #2                            62,3 %             [0,0–62,3]       /amdcpu/0/load/3
+   Load        CPU Core #3                            23,2 %             [23,2–66,7]      /amdcpu/0/load/4
+   Load        CPU Core #4                            25,0 %             [16,7–66,7]      /amdcpu/0/load/5
+   Load        CPU Core #5                            13,2 %             [0,0–27,3]       /amdcpu/0/load/6
+   Load        CPU Core #6                            13,2 %             [13,2–66,7]      /amdcpu/0/load/7
+   Load        CPU Core #7                            39,7 %             [39,7–66,7]      /amdcpu/0/load/8
+   Load        CPU Core #8                            31,9 %             [0,0–42,4]       /amdcpu/0/load/9
+   Load        CPU Core #9                             2,9 %             [0,0–23,5]       /amdcpu/0/load/10
+   Load        CPU Core Max                           69,6 %             [69,6–100,0]     /amdcpu/0/load/1
+   Load        CPU Total                              24,6 %             [24,6–37,5]      /amdcpu/0/load/0
+   Power       Core #1 (SMU)                           9,0 W             [8,4–9,3]        /amdcpu/0/power/1
+   Power       Core #2 (SMU)                           4,6 W             [4,6–6,5]        /amdcpu/0/power/2
+   Power       Core #3 (SMU)                           3,8 W             [3,8–5,5]        /amdcpu/0/power/3
+   Power       Core #4 (SMU)                           7,1 W             [6,4–7,8]        /amdcpu/0/power/4
+   Power       Core #5 (SMU)                           2,7 W             [2,7–4,5]        /amdcpu/0/power/5
+   Power       Core #6 (SMU)                           3,3 W             [3,3–4,9]        /amdcpu/0/power/6
+   Power       Package                                55,1 W             [55,1–64,2]      /amdcpu/0/power/0
+== ITE IT8696E
+   Temperature Temperature #1                         34,0 °C            [34,0–34,0]      /lpc/it8696e/0/temperature/0
+   Temperature Temperature #2                         53,0 °C            [53,0–53,0]      /lpc/it8696e/0/temperature/1
+   Temperature Temperature #3                         61,0 °C            [61,0–64,0]      /lpc/it8696e/0/temperature/2
+   Temperature Temperature #4                         48,0 °C            [48,0–48,0]      /lpc/it8696e/0/temperature/3
+   Temperature Temperature #5                         45,0 °C            [45,0–45,0]      /lpc/it8696e/0/temperature/4
+   Fan         Fan #1                               1708,9 RPM           [1708,9–1834,2]  /lpc/it8696e/0/fan/0
+   Fan         Fan #2                               1885,5 RPM           [1885,5–1896,1]  /lpc/it8696e/0/fan/1
+   Fan         Fan #3                               1280,8 RPM           [1280,8–1388,9]  /lpc/it8696e/0/fan/2
+   Fan         Fan #4                               1257,0 RPM           [1257,0–1366,4]  /lpc/it8696e/0/fan/3
+   Fan         Fan #5                               3184,0 RPM           [3184,0–3260,9]  /lpc/it8696e/0/fan/4
+   Control     Fan #1                                    —   (Unavailable)                  /lpc/it8696e/0/control/0
+   Control     Fan #2                                    —   (Unavailable)                  /lpc/it8696e/0/control/1
+   Control     Fan #3                                    —   (Unavailable)                  /lpc/it8696e/0/control/2
+   Control     Fan #4                                    —   (Unavailable)                  /lpc/it8696e/0/control/3
+   Control     Fan #5                                    —   (Unavailable)                  /lpc/it8696e/0/control/4
+   Control     Fan #6                                    —   (Unavailable)                  /lpc/it8696e/0/control/5
+== ITE IT87952E
+   Temperature Temperature #1                         41,0 °C            [41,0–41,0]      /lpc/it87952e/0/temperature/0
+   Temperature Temperature #3                         45,0 °C            [45,0–45,0]      /lpc/it87952e/0/temperature/2
+   Fan         Fan #1                               1433,1 RPM           [1433,1–1436,2]  /lpc/it87952e/0/fan/0
+   Fan         Fan #2                                  0,0 RPM           [0,0–0,0]        /lpc/it87952e/0/fan/1
+   Fan         Fan #3                               1352,7 RPM           [1352,7–1409,2]  /lpc/it87952e/0/fan/2
+   Control     Fan #1                                100,0 %             [100,0–100,0]    /lpc/it87952e/0/control/0
+   Control     Fan #2                                100,0 %             [100,0–100,0]    /lpc/it87952e/0/control/1
+   Control     Fan #3                                 80,0 %             [80,0–87,0]      /lpc/it87952e/0/control/2
+== Kingston - KF560C30-32 (#1)
+   Temperature DIMM #1                                52,8 °C            [52,8–53,0]      /memory/dimm/1/temperature/0
+   Temperature Temperature Sensor Resolution           0,3 °C            [0,3–0,3]        /memory/dimm/1/temperature/1
+   Temperature Thermal Sensor Critical High Limit     85,0 °C            [85,0–85,0]      /memory/dimm/1/temperature/5
+   Temperature Thermal Sensor Critical Low Limit         —   (Unavailable)                  /memory/dimm/1/temperature/4
+   Temperature Thermal Sensor High Limit              55,0 °C            [55,0–55,0]      /memory/dimm/1/temperature/3
+   Temperature Thermal Sensor Low Limit                  —   (Unavailable)                  /memory/dimm/1/temperature/2
+== Kingston - KF560C30-32 (#3)
+   Temperature DIMM #3                                56,3 °C            [56,3–56,3]      /memory/dimm/3/temperature/0
+   Temperature Temperature Sensor Resolution           0,3 °C            [0,3–0,3]        /memory/dimm/3/temperature/1
+   Temperature Thermal Sensor Critical High Limit     85,0 °C            [85,0–85,0]      /memory/dimm/3/temperature/5
+   Temperature Thermal Sensor Critical Low Limit         —   (Unavailable)                  /memory/dimm/3/temperature/4
+   Temperature Thermal Sensor High Limit              55,0 °C            [55,0–55,0]      /memory/dimm/3/temperature/3
+   Temperature Thermal Sensor Low Limit                  —   (Unavailable)                  /memory/dimm/3/temperature/2
+== Total Memory
+   Load        Memory                                 44,6 %             [44,6–44,6]      /ram/load/0
+== Virtual Memory
+   Load        Memory                                 76,1 %             [76,1–76,2]      /vram/load/1
+== NVIDIA GeForce RTX 5070 Ti
+   Temperature GPU Core                               59,0 °C            [59,0–60,0]      nvml/GPU-093ba982-190e-b316-d00c-c78bab656c20/temperature/gpu
+   Load        Uso GPU                                45,0 %             [41,0–50,0]      nvml/GPU-093ba982-190e-b316-d00c-c78bab656c20/load/gpu
+   Power       Potência                              164,3 W             [160,8–168,5]    nvml/GPU-093ba982-190e-b316-d00c-c78bab656c20/power/board
+   Control     Fan (comando do firmware)              33,0 %             [33,0–33,0]      nvml/GPU-093ba982-190e-b316-d00c-c78bab656c20/control/fan
+
+Vínculos sugeridos (NÃO confirmados — confirme no painel 'Sensores'):
+   CPU      → AMD Ryzen 5 9600X · Core (Tctl/Tdie)
+   GPU      → NVIDIA GeForce RTX 5070 Ti · GPU Core
+   iGPU     → não identificado (mapear manualmente)
+   RAM 1    → Kingston - KF560C30-32 (#1) · DIMM #1
+   RAM 2    → Kingston - KF560C30-32 (#1) · Temperature Sensor Resolution
+   VRM MOS  → não identificado (mapear manualmente)
+   Bomba    → não identificado (mapear manualmente)
+
+Capacidades (nenhum canal de escrita habilitado nesta versão):
+   [Observed] NVIDIA GeForce RTX 5070 Ti — NVML leitura · Temperatura, uso, potência e % de fan. Controle de fans da GPU fica com o firmware.
+   [Observed] Gigabyte X870E AORUS MASTER — LHM Motherboard /motherboard · 0 sensores
+   [Observed] ITE IT8696E — LHM SuperIO /lpc/it8696e/0 · 25 sensores
+   [Candidate] ITE IT8696E · Fan #1 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT8696E · Fan #2 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT8696E · Fan #3 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT8696E · Fan #4 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT8696E · Fan #5 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT8696E · Fan #6 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Observed] ITE IT87952E — LHM SuperIO /lpc/it87952e/0 · 17 sensores
+   [Candidate] ITE IT87952E · Fan #1 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT87952E · Fan #2 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Candidate] ITE IT87952E · Fan #3 — LHM Control (Super I/O) · Escrita NÃO habilitada: exige mapa físico, PWM/DC e ensaio de restauração (plano, seção 18).
+   [Observed] AMD Ryzen 5 9600X — LHM Cpu /amdcpu/0 · 50 sensores
+   [Observed] Virtual Memory — LHM Memory /vram · 3 sensores
+   [Observed] Total Memory — LHM Memory /ram · 3 sensores
+   [Observed] Kingston - KF560C30-32 (#1) — LHM Memory /memory/dimm/1 · 21 sensores
+   [Observed] Kingston - KF560C30-32 (#3) — LHM Memory /memory/dimm/3 · 21 sensores
+   [Observed] AMD Radeon(TM) Graphics — LHM GpuAmd /gpu-amd/0 · 30 sensores
+
+Relatório salvo em: C:\Users\Lucas\Documents\Projetos\Desenvolvimento-Software\Fan and Led Control\docs\hardware-map\capacidade-elevado.json

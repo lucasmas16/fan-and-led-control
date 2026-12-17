@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>FanLedControl</AssemblyName>
+    <RootNamespace>FanLed.Desktop</RootNamespace>
+    <!-- WPF usa o manifesto para PerMonitorV2; o aviso é do analisador WinForms. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Evita ambiguidades WPF × WinForms; WinForms é usado só para o ícone de bandeja. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FanLed.Engine\FanLed.Engine.csproj" />
+    <ProjectReference Include="..\FanLed.Control\FanLed.Control.csproj" />
+    <ProjectReference Include="..\FanLed.Storage\FanLed.Storage.csproj" />
+    <ProjectReference Include="..\FanLed.Hardware.Lhm\FanLed.Hardware.Lhm.csproj" />
+    <ProjectReference Include="..\FanLed.Hardware.Nvidia\FanLed.Hardware.Nvidia.csproj" />
+    <ProjectReference Include="..\FanLed.Contracts\FanLed.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

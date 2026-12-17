@@ -1,0 +1,247 @@
+<Window x:Class="FanLed.Desktop.Views.WidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:FanLed.Desktop.Controls"
+        Title="Fan &amp; LED · Widget" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight" FontSize="12.5" FontFamily="Segoe UI"
+        Foreground="{StaticResource TextBrush}">
+    <Window.Resources>
+        <Style x:Key="WBtn" TargetType="Button" BasedOn="{StaticResource GlyphButton}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="Foreground" Value="#B8C0CC"/>
+        </Style>
+        <Style x:Key="Box" TargetType="Border">
+            <Setter Property="Background" Value="#1A202A"/>
+            <Setter Property="BorderBrush" Value="#262D38"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Root" Background="{Binding WidgetBackground}" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12"
+            MouseLeftButtonDown="OnDrag">
+        <Border.LayoutTransform>
+            <ScaleTransform ScaleX="{Binding Scale}" ScaleY="{Binding Scale}"/>
+        </Border.LayoutTransform>
+        <StackPanel>
+
+            <!-- ================= EXPANDIDO ================= -->
+            <StackPanel Width="400" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
+                <Border Background="#141922" CornerRadius="12,12,0,0" BorderBrush="#262D38" BorderThickness="0,0,0,1" Padding="14,8,8,8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource WBtn}" Content="&#xE8A9;" ToolTip="Trocar variante (expandido → vertical → horizontal)" Click="OnCycleLayout"/>
+                            <Button Style="{StaticResource WBtn}" Content="&#xE921;" ToolTip="Ocultar (volta pela bandeja)" Click="OnHide"/>
+                        </StackPanel>
+                        <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="22" Height="22" StrokeThickness="2"/>
+                        <TextBlock Text="Fan &amp; LED Control" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <StackPanel Margin="14,10,14,12">
+                    <TextBlock Text="Meu computador" FontSize="18" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                        <Ellipse Width="8" Height="8" Margin="0,0,6,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource OkBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasWarning}" Value="True"><Setter Property="Fill" Value="{StaticResource WarnBrush}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding ProfileName}" Style="{StaticResource Dim}" FontSize="12"/>
+                        <TextBlock Text=" · simulação" Style="{StaticResource Dim}" FontSize="12"/>
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Box}" Margin="0,0,0,4" Padding="8,5" ToolTip="{Binding Tooltip}"
+                                        Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="96"/>
+                                            <ColumnDefinition Width="74"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Path Data="{Binding Icon}" Stroke="{Binding RoleBrush}" Style="{StaticResource IconPath}" Width="18" Height="18" HorizontalAlignment="Left"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" Fill="{Binding QualityBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                        </StackPanel>
+                                        <c:Sparkline Grid.Column="2" Height="18" Values="{Binding Values}" Stroke="{Binding RoleBrush}" Margin="4,0"/>
+                                        <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{Binding ValueBrush}">
+                                            <Run Text="{Binding ValueText, Mode=OneWay}" FontSize="17" FontWeight="SemiBold"/><Run Text=" °C" FontSize="12"/>
+                                        </TextBlock>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Style="{StaticResource Box}" Margin="0,4,0,6" Padding="8,7" ToolTip="{Binding DominantText}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+                            <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="20" Height="20" HorizontalAlignment="Left"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Demanda de ventilação" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding DemandReason}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <ProgressBar Grid.Column="2" Value="{Binding DemandValue, Mode=OneWay}" Foreground="{Binding DemandBrush}" Height="9" VerticalAlignment="Center" Margin="6,0"/>
+                            <TextBlock Grid.Column="3" Text="{Binding DemandText}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Box}" Height="150" Padding="4,2,6,2" Margin="0,0,0,6" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVis}}">
+                        <c:TimeChart Series="{Binding ChartSeries}" WindowSeconds="{Binding ChartSeconds}" Unit="°C"
+                                     Title="{Binding ChartMinutes, StringFormat='Temperatura (últimos {0} min)'}"/>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding FanGroups}" Visibility="{Binding ShowGroups, Converter={StaticResource BoolToVis}}" Margin="0,0,0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="2,2" ToolTip="{Binding Explanation}" Background="Transparent">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="118"/><ColumnDefinition Width="*"/><ColumnDefinition Width="46"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource DimBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                    <ProgressBar Grid.Column="1" Value="{Binding Output, Mode=OneWay}" Foreground="{Binding BarBrush}" Height="6" VerticalAlignment="Center" Margin="4,0"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding OutputText}" FontSize="11.5" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding RpmText}" Style="{StaticResource Dim}" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel Margin="2,0,2,6" ToolTip="{Binding Pump.Tooltip}" Background="Transparent">
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Dim}">
+                            <Run Text="{Binding Pump.ValueText, Mode=OneWay}"/><Run Text=" RPM · firmware"/>
+                        </TextBlock>
+                        <Path Data="{StaticResource IconDrop}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="13" Height="13" Margin="0,0,6,0"/>
+                        <TextBlock Text="Bomba A15" Foreground="{StaticResource DimBrush}" FontSize="11.5"/>
+                    </DockPanel>
+
+                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                        <Border Style="{StaticResource Box}" Margin="0,0,4,0" Padding="10,7">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="18" Height="18" Margin="0,0,8,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Ventoinhas" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding FansText}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Box}" Margin="4,0,0,0" Padding="10,7" ToolTip="{Binding LightSource}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xEA80;" FontFamily="{StaticResource Glyphs}" FontSize="16" Foreground="{Binding LightBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Iluminação" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding LightModeText}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <c:PaletteBar Stops="{Binding LightStops}" Position="{Binding LightPosition}" ShowStops="False" BarHeight="8" Margin="0,0,0,10"
+                                  ToolTip="{Binding LightSource}"/>
+
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}" Foreground="{StaticResource WarnBrush}" FontSize="11.5">
+                        <Run Text="{Binding StatusKind, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=": "/><Run Text="{Binding StatusText, Mode=OneWay}"/>
+                    </TextBlock>
+
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="PinButton" Style="{StaticResource WBtn}" BorderBrush="#2A313C" Background="#1A202A" Padding="10,6" Click="OnTogglePin"/>
+                            <Button Style="{StaticResource WBtn}" BorderBrush="#2A313C" Background="#1A202A" Padding="10,6" Content="&#xE713;" ToolTip="Configurações do widget" Click="OnSettings"/>
+                        </StackPanel>
+                        <Button Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0" Click="OnOpenPanel">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource Glyphs}" Margin="0,2,8,0"/>
+                                <TextBlock Text="Abrir painel"/>
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                    <TextBlock Text="Simulação: nenhum comando é enviado ao hardware" Style="{StaticResource Dim}" FontSize="10.5" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- ================= COMPACTO VERTICAL ================= -->
+            <StackPanel Width="250" Margin="12,8,10,10" Visibility="{Binding IsVertical, Converter={StaticResource BoolToVis}}">
+                <DockPanel Margin="0,0,0,6">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource WBtn}" Content="&#xE8A7;" ToolTip="Abrir painel" Click="OnOpenPanel"/>
+                        <Button Style="{StaticResource WBtn}" Content="&#xE8A9;" ToolTip="Trocar variante" Click="OnCycleLayout"/>
+                        <Button Style="{StaticResource WBtn}" Content="&#xE921;" ToolTip="Ocultar" Click="OnHide"/>
+                    </StackPanel>
+                    <Ellipse Width="9" Height="9" Fill="{Binding LightBrush}" Margin="0,0,6,0" ToolTip="{Binding LightSource}"/>
+                    <TextBlock Text="FAN &amp; LED" FontWeight="Bold" FontSize="11" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,2" ToolTip="{Binding Tooltip}" Background="Transparent" Visibility="{Binding IsVisible, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Path Data="{Binding Icon}" Stroke="{Binding RoleBrush}" Style="{StaticResource IconPath}" Width="14" Height="14" HorizontalAlignment="Left"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource DimBrush}"/>
+                                    <Ellipse Width="6" Height="6" Fill="{Binding QualityBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Foreground="{Binding ValueBrush}">
+                                    <Run Text="{Binding ValueText, Mode=OneWay}" FontSize="15" FontWeight="SemiBold"/><Run Text=" °C" FontSize="11"/>
+                                </TextBlock>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,6"/>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding DemandText}" FontWeight="SemiBold" Foreground="{Binding DemandBrush}"/>
+                    <TextBlock Text="{Binding DemandReason}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <ProgressBar Value="{Binding DemandValue, Mode=OneWay}" Foreground="{Binding DemandBrush}" Height="5" Margin="0,4"/>
+                <TextBlock Style="{StaticResource Dim}" ToolTip="{Binding Pump.Tooltip}">
+                    <Run Text="Bomba A15:"/> <Run Text="{Binding Pump.ValueText, Mode=OneWay}"/> <Run Text="RPM"/>
+                </TextBlock>
+                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource WarnBrush}" Margin="0,4,0,0"
+                           Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}">
+                    <Run Text="{Binding StatusKind, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=": "/><Run Text="{Binding StatusText, Mode=OneWay}"/>
+                </TextBlock>
+            </StackPanel>
+
+            <!-- ================= COMPACTO HORIZONTAL ================= -->
+            <StackPanel Visibility="{Binding IsHorizontal, Converter={StaticResource BoolToVis}}">
+                <Border Background="#141922" CornerRadius="12,12,0,0" BorderBrush="#262D38" BorderThickness="0,0,0,1" Padding="12,6,6,6">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="PinButton2" Style="{StaticResource WBtn}" Click="OnTogglePin"/>
+                            <Button Style="{StaticResource WBtn}" Content="&#xE713;" ToolTip="Configurações do widget" Click="OnSettings"/>
+                            <Button Style="{StaticResource WBtn}" Content="&#xE8A9;" ToolTip="Trocar variante" Click="OnCycleLayout"/>
+                        </StackPanel>
+                        <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="20" Height="20" StrokeThickness="2"/>
+                        <TextBlock Text="Fan &amp; LED Control" FontSize="14" FontWeight="SemiBold" Margin="8,0,24,0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding VisibleCells}" Margin="6,8,6,10">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Cell" BorderBrush="#2A313C" BorderThickness="1,0,0,0" Padding="16,0" MinWidth="86">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Label}" Foreground="#C8CED8" FontSize="13"/>
+                                        <Ellipse Width="6" Height="6" Fill="{Binding QualityBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+                                    <Setter TargetName="Cell" Property="BorderThickness" Value="0"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

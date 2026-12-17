@@ -1,0 +1,11 @@
+{
+  "samples": 12,
+  "first": "2026-12-04T13:14:10.5826442-03:00",
+  "last": "2026-12-04T13:14:41.3130056-03:00",
+  "cpuLoadMin": 14.0,
+  "cpuLoadMax": 44.0,
+  "cpuLoadAverage": 23.916666666666668,
+  "gpuTemperatureMin": 34.82,
+  "gpuTemperatureMax": 35.19,
+  "noCpuTemperatureMeasurement": true
+}

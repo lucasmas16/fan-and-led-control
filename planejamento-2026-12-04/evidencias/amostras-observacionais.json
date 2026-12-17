@@ -1,0 +1,446 @@
+[
+  {
+    "at": "2026-12-04T13:14:10.5826442-03:00",
+    "cpuLoadPercent": 44,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "35.08",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "39.21",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "427",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 7.67
+      },
+      {
+        "Name": "pwsh",
+        "TotalCpuPercent": 6.83
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 3.0
+      },
+      {
+        "Name": "ChatGPT#2",
+        "TotalCpuPercent": 2.08
+      },
+      {
+        "Name": "svchost#46",
+        "TotalCpuPercent": 1.67
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:13.3623621-03:00",
+    "cpuLoadPercent": 23,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "35.19",
+    "gpuLoadPercent": "2",
+    "gpuPowerW": "44.31",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "735",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 7.17
+      },
+      {
+        "Name": "WmiPrvSE",
+        "TotalCpuPercent": 3.58
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 2.67
+      },
+      {
+        "Name": "svchost#21",
+        "TotalCpuPercent": 1.33
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 1.33
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:16.1496633-03:00",
+    "cpuLoadPercent": 16,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.99",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "39.22",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "382",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.5
+      },
+      {
+        "Name": "WmiPrvSE",
+        "TotalCpuPercent": 5.75
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 3.5
+      },
+      {
+        "Name": "ChatGPT#2",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:18.9433314-03:00",
+    "cpuLoadPercent": 20,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "35.02",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "39.51",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "487",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.25
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 2.58
+      },
+      {
+        "Name": "dwm",
+        "TotalCpuPercent": 1.67
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 1.25
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:21.7374315-03:00",
+    "cpuLoadPercent": 22,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.99",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "40.56",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "435",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.42
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 2.58
+      },
+      {
+        "Name": "WmiPrvSE",
+        "TotalCpuPercent": 1.25
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 1.25
+      },
+      {
+        "Name": "LEDKeeper2",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:24.5176852-03:00",
+    "cpuLoadPercent": 16,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "35.08",
+    "gpuLoadPercent": "2",
+    "gpuPowerW": "39.71",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "517",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.42
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 3.08
+      },
+      {
+        "Name": "WmiPrvSE",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:27.3154377-03:00",
+    "cpuLoadPercent": 20,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.91",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "39.72",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "427",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.08
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 4.0
+      },
+      {
+        "Name": "WmiPrvSE",
+        "TotalCpuPercent": 3.08
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "ChatGPT",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:30.1103320-03:00",
+    "cpuLoadPercent": 14,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.93",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "39.64",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "405",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.42
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 2.67
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 1.33
+      },
+      {
+        "Name": "dwm",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "ctfmon",
+        "TotalCpuPercent": 0.42
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:32.9264470-03:00",
+    "cpuLoadPercent": 38,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "35.19",
+    "gpuLoadPercent": "3",
+    "gpuPowerW": "42.50",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "1207",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.17
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 3.42
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 1.67
+      },
+      {
+        "Name": "dwm",
+        "TotalCpuPercent": 1.67
+      },
+      {
+        "Name": "System",
+        "TotalCpuPercent": 1.25
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:35.7234919-03:00",
+    "cpuLoadPercent": 19,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.96",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "42.97",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "622",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 7.67
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 3.58
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 1.33
+      },
+      {
+        "Name": "firefox#8",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:38.5154265-03:00",
+    "cpuLoadPercent": 23,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.82",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "39.30",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "390",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.33
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 3.5
+      },
+      {
+        "Name": "WmiPrvSE#3",
+        "TotalCpuPercent": 1.25
+      },
+      {
+        "Name": "qbittorrent",
+        "TotalCpuPercent": 0.83
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 0.42
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  },
+  {
+    "at": "2026-12-04T13:14:41.3130056-03:00",
+    "cpuLoadPercent": 32,
+    "cpuTemperatureC": null,
+    "igpuTemperatureC": null,
+    "ramTemperatureC": null,
+    "vrmTemperatureC": null,
+    "gpuTemperatureC": "34.91",
+    "gpuLoadPercent": "1",
+    "gpuPowerW": "41.20",
+    "gpuFanReportedPercent": "34",
+    "gpuClockMHz": "495",
+    "gpuMemoryClockMHz": "7001",
+    "topCpuProcesses": [
+      {
+        "Name": "iCloudPhotos",
+        "TotalCpuPercent": 8.08
+      },
+      {
+        "Name": "Files",
+        "TotalCpuPercent": 5.33
+      },
+      {
+        "Name": "WmiPrvSE",
+        "TotalCpuPercent": 2.25
+      },
+      {
+        "Name": "ChatGPT#5",
+        "TotalCpuPercent": 1.33
+      },
+      {
+        "Name": "svchost#46",
+        "TotalCpuPercent": 0.83
+      }
+    ],
+    "context": "Uso normal nao controlado; atualizacao GCC observada anteriormente; nao e teste de repouso nem de estresse"
+  }
+]

@@ -1,0 +1,137 @@
+{
+  "collectedAt": "2026-12-04T13:14:07.1625291-03:00",
+  "scope": "CIM, consultas NVIDIA e plano de energia; nenhum comando de controle de hardware",
+  "os": {
+    "Caption": "Microsoft Windows 11 Pro",
+    "Version": "10.0.26200",
+    "BuildNumber": "26200",
+    "OSArchitecture": "64 bits",
+    "LastBootUpTime": "2026-11-26T20:17:08.5-03:00"
+  },
+  "motherboard": {
+    "Manufacturer": "Gigabyte Technology Co., Ltd.",
+    "Product": "X870E AORUS MASTER",
+    "Version": "x.x"
+  },
+  "bios": {
+    "Manufacturer": "American Megatrends International, LLC.",
+    "SMBIOSBIOSVersion": "F8",
+    "ReleaseDate": "2025-07-15T21:00:00-03:00"
+  },
+  "cpu": {
+    "Name": "AMD Ryzen 5 9600X 6-Core Processor             ",
+    "NumberOfCores": 6,
+    "NumberOfLogicalProcessors": 12,
+    "MaxClockSpeed": 3900,
+    "CurrentClockSpeed": 3900,
+    "LoadPercentage": 40
+  },
+  "ram": [
+    {
+      "Manufacturer": "Kingston",
+      "PartNumber": "KF560C30-32                   ",
+      "Capacity": 34359738368,
+      "Speed": 6000,
+      "ConfiguredClockSpeed": 6000,
+      "DeviceLocator": "DIMM 1"
+    },
+    {
+      "Manufacturer": "Kingston",
+      "PartNumber": "KF560C30-32                   ",
+      "Capacity": 34359738368,
+      "Speed": 6000,
+      "ConfiguredClockSpeed": 6000,
+      "DeviceLocator": "DIMM 1"
+    }
+  ],
+  "gpu": [
+    {
+      "Name": "Meta Virtual Monitor",
+      "DriverVersion": "15.52.32.370",
+      "DriverDate": "2026-04-22T21:00:00-03:00",
+      "VideoProcessor": null,
+      "CurrentHorizontalResolution": null,
+      "CurrentVerticalResolution": null,
+      "CurrentRefreshRate": null
+    },
+    {
+      "Name": "NVIDIA GeForce RTX 5070 Ti",
+      "DriverVersion": "32.0.16.2114",
+      "DriverDate": "2026-10-26T21:00:00-03:00",
+      "VideoProcessor": "NVIDIA GeForce RTX 5070 Ti",
+      "CurrentHorizontalResolution": 3840,
+      "CurrentVerticalResolution": 2160,
+      "CurrentRefreshRate": 59
+    },
+    {
+      "Name": "AMD Radeon(TM) Graphics",
+      "DriverVersion": "32.0.13066.12",
+      "DriverDate": "2025-06-09T21:00:00-03:00",
+      "VideoProcessor": "AMD Radeon Graphics Processor (0x13C0)",
+      "CurrentHorizontalResolution": null,
+      "CurrentVerticalResolution": null,
+      "CurrentRefreshRate": null
+    }
+  ],
+  "relevantUsbDevices": [
+    {
+      "Name": "MPG EZ120 ARGB",
+      "Manufacturer": "Dispositivo WinUsb",
+      "DeviceTypeId": "VID_0DB0&PID_1F1E&MI_00"
+    },
+    {
+      "Name": "USB Composite Device",
+      "Manufacturer": "(Standard USB Host Controller)",
+      "DeviceTypeId": "VID_048D&PID_5711"
+    },
+    {
+      "Name": "USB Composite Device",
+      "Manufacturer": "(Standard USB Host Controller)",
+      "DeviceTypeId": "VID_0DB0&PID_1F1E"
+    },
+    {
+      "Name": "Dispositivo de Entrada USB",
+      "Manufacturer": "(Dispositivos padrão do sistema)",
+      "DeviceTypeId": "VID_0DB0&PID_1F1E&MI_01"
+    },
+    {
+      "Name": "Dispositivo de Entrada USB",
+      "Manufacturer": "(Dispositivos padrão do sistema)",
+      "DeviceTypeId": "VID_048D&PID_5711&MI_00"
+    },
+    {
+      "Name": "Dispositivo de Entrada USB",
+      "Manufacturer": "(Dispositivos padrão do sistema)",
+      "DeviceTypeId": "VID_048D&PID_5711&MI_01"
+    }
+  ],
+  "services": [
+    {
+      "Name": "EasyTuneEngineService",
+      "DisplayName": "EasyTune Engine Service",
+      "State": "Stopped",
+      "StartMode": "Auto"
+    },
+    {
+      "Name": "MSI_Case_Service",
+      "DisplayName": "MSI_Case_Service",
+      "State": "Running",
+      "StartMode": "Auto"
+    },
+    {
+      "Name": "MSI_Center_Service",
+      "DisplayName": "MSI Center Service",
+      "State": "Running",
+      "StartMode": "Auto"
+    },
+    {
+      "Name": "GigabyteUpdateService",
+      "DisplayName": "GIGABYTE Update Service",
+      "State": "Running",
+      "StartMode": "Auto"
+    }
+  ],
+  "gccVersion": "25.09.12.1",
+  "powerPlan": "GUID do Esquema de Energia: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Alto desempenho)",
+  "powerCpuSettings": "GUID do Esquema de Energia: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (Alto desempenho)\r\n  Alias GUID: SCHEME_MIN\r\n  GUID de Subgrupos: 54533251-82be-4824-96c1-47b60b740d00  (Gerenciamento de energia do processador)\r\n    Alias GUID: SUB_PROCESSOR\r\n    GUID de Configuração de Energia: 893dee8e-2bef-41e0-89c6-b55d0929964c  (Estado de desempenho mínimo)\r\n      Alias GUID: PROCTHROTTLEMIN\r\n      Configuração Mínima Possível: 0x00000000\r\n      Configuração Máxima Possível: 0x00000064\r\n      Incremento de Configurações Possíveis: 0x00000001\r\n      Unidades de Configurações Possíveis: %\r\n    Índice de Configurações de Correntes Alternadas Atuais: 0x00000000\r\n    Índice de Configurações de Correntes Contínuas Atuais: 0x00000005\r\n\r\n    GUID de Configuração de Energia: bc5038f7-23e0-4960-96da-33abaf5935ec  (Estado de desempenho máximo)\r\n      Alias GUID: PROCTHROTTLEMAX\r\n      Configuração Mínima Possível: 0x00000000\r\n      Configuração Máxima Possível: 0x00000064\r\n      Incremento de Configurações Possíveis: 0x00000001\r\n      Unidades de Configurações Possíveis: %\r\n    Índice de Configurações de Correntes Alternadas Atuais: 0x00000064\r\n    Índice de Configurações de Correntes Contínuas Atuais: 0x00000064"
+}

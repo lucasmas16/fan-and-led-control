@@ -1,0 +1,401 @@
+{
+  "sections": 26,
+  "images": 5,
+  "anchors": 45,
+  "numeric_examples": [
+    {
+      "temps": [
+        77,
+        58,
+        52,
+        47
+      ],
+      "demands": {
+        "cpu": 76.0,
+        "gpu": 51.0,
+        "vrm": 29.666666666666668,
+        "ram": 39.0
+      }
+    },
+    {
+      "temps": [
+        50,
+        75,
+        60,
+        45
+      ],
+      "demands": {
+        "cpu": 31.666666666666668,
+        "gpu": 85.0,
+        "vrm": 35.0,
+        "ram": 35.0
+      }
+    },
+    {
+      "temps": [
+        50,
+        45,
+        85,
+        45
+      ],
+      "demands": {
+        "cpu": 31.666666666666668,
+        "gpu": 30.0,
+        "vrm": 86.66666666666667,
+        "ram": 35.0
+      }
+    },
+    {
+      "temps": [
+        50,
+        45,
+        50,
+        65
+      ],
+      "demands": {
+        "cpu": 31.666666666666668,
+        "gpu": 30.0,
+        "vrm": 28.333333333333332,
+        "ram": 80.0
+      }
+    }
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "characters": 1308,
+      "first": [
+        "1 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "I N V E S T I G A Ç Ã O  D A  M Á Q U I N A  +  E S P E C I F I C A Ç Ã O  D O  P R O D U TO"
+      ],
+      "last": [
+        "análise da foto e produção dos conceitos. Não foram aplicadas curvas, atualizações, mudanças de BIOS, comandos de LEDs ou",
+        "calibrações. O software descrito neste plano ainda não foi desenvolvido."
+      ]
+    },
+    {
+      "page": 2,
+      "characters": 1134,
+      "first": [
+        "2 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Mapa do documento"
+      ],
+      "last": [
+        "Os valores das imagens são demonstrativos. As tabelas e regras deste documento constituem a especificação",
+        "proposta. Pontos dos gráficos gerados são ilustrativos, não presets prontos para importar no hardware."
+      ]
+    },
+    {
+      "page": 3,
+      "characters": 2439,
+      "first": [
+        "3 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "1. Conclusões e nível de certeza"
+      ],
+      "last": [
+        "padrão e 95 °C de Tjmax. TDP não é",
+        "leitura de consumo atual."
+      ]
+    },
+    {
+      "page": 4,
+      "characters": 2652,
+      "first": [
+        "4 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Item Identificação Origem e consequência"
+      ],
+      "last": [
+        "sensor pode criar a impressão de erro onde existe apenas diferença de medição. A AMD documenta dois dies e",
+        "uma Radeon integrada de dois núcleos gráficos para este processador. [1]"
+      ]
+    },
+    {
+      "page": 5,
+      "characters": 3098,
+      "first": [
+        "5 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Hipótese principal: diferença normal de carga e localização térmica. Hipóteses alternativas: sensor CPU da placa"
+      ],
+      "last": [
+        "mantendo a CPU em 100%”. Não propor undervolt automático ou limite de boost para mascarar um eventual",
+        "problema físico."
+      ]
+    },
+    {
+      "page": 6,
+      "characters": 1340,
+      "first": [
+        "6 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Protocolo de medição futura"
+      ],
+      "last": [
+        "Base 3 ventoinhas, entrada Fornecer ar à GPU e contribuir para",
+        "circulação geral."
+      ]
+    },
+    {
+      "page": 7,
+      "characters": 3159,
+      "first": [
+        "7 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Grupo físico Configuração confirmada Papel no plano"
+      ],
+      "last": [
+        "Trecho inicial baixo e subida acentuada de",
+        "54 a 70."
+      ]
+    },
+    {
+      "page": 8,
+      "characters": 2461,
+      "first": [
+        "8 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Entradas salvas Pontos X:Y brutos Observação"
+      ],
+      "last": [
+        "distinguir ausente,",
+        "dormindo e leitura antiga."
+      ]
+    },
+    {
+      "page": 9,
+      "characters": 2520,
+      "first": [
+        "9 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Alvo Caminho proposto Estado atual Validação obrigatória"
+      ],
+      "last": [
+        "medição; não inventar fans individuais",
+        "num splitter."
+      ]
+    },
+    {
+      "page": 10,
+      "characters": 2187,
+      "first": [
+        "10 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "ID Requisito Prioridade / pronto quando"
+      ],
+      "last": [
+        "↓",
+        "comando da ventoinha"
+      ]
+    },
+    {
+      "page": 11,
+      "characters": 2602,
+      "first": [
+        "11 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "A operação padrão é Dgrupo = max(Ccpu(Tcpu), Cgpu(Tgpu), Cvrm(Tvrm), Cram(max(Tram1, Tram2))),"
+      ],
+      "last": [
+        "Temperaturas estritamente crescentes, sem X duplicado; demandas entre 0 e 100%; padrão monotônico não",
+        "decrescente. Rejeitar NaN, infinitos e curva vazia."
+      ]
+    },
+    {
+      "page": 12,
+      "characters": 2894,
+      "first": [
+        "12 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Preservar valores em precisão decimal/float adequada; arredondar somente no limite exigido pelo backend."
+      ],
+      "last": [
+        "Aqui “grupo” representa fans que podem receber o mesmo comando. Um splitter PWM costuma compartilhar o",
+        "sinal e retornar um tach; não oferece controle individual por software. Um hub USB pode oferecer portas"
+      ]
+    },
+    {
+      "page": 13,
+      "characters": 1626,
+      "first": [
+        "13 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "independentes, mas isso depende do protocolo e do modo. Se radiador e base estiverem ligados ao mesmo canal,"
+      ],
+      "last": [
+        "1. Temperatura de um componente: uma zona usa a curva de cor CPU, GPU, RAM ou MOS. Exemplo: LEDs",
+        "próximos da RAM seguem o módulo mais quente."
+      ]
+    },
+    {
+      "page": 14,
+      "characters": 2519,
+      "first": [
+        "14 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "2. Demanda combinada: todas as zonas escolhidas usam max(Dcpu,Dgpu,Dvrm,Dram). É o modo mais próximo da"
+      ],
+      "last": [
+        "exponham; não substitui universalmente OpenRGB, Mystic Light ou RGB Fusion. O inventário mostrou LampArray",
+        "em periféricos Logitech, mas esses periféricos ficam fora do escopo inicial do computador. [12]"
+      ]
+    },
+    {
+      "page": 15,
+      "characters": 1546,
+      "first": [
+        "15 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "11. Widget ideal"
+      ],
+      "last": [
+        "Ícone na bandeja com CPU/GPU ou estado; acesso a abrir painel, selecionar perfil validado e ver eventos.",
+        "Controle por teclado, escala 100–250%, contraste adequado e modo sem transparência."
+      ]
+    },
+    {
+      "page": 16,
+      "characters": 1554,
+      "first": [
+        "16 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Avisos distinguem sensor indisponível, hardware desconectado, perfil não aplicado e evento térmico."
+      ],
+      "last": [
+        "Configurações Inicialização, retenção, widget, acessibilidade, manutenção,",
+        "atualização e diagnóstico."
+      ]
+    },
+    {
+      "page": 17,
+      "characters": 2426,
+      "first": [
+        "17 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "O fluxo “Simular → Validar → Aplicar” deve mostrar resultados concretos. Antes de aplicar, listar canais afetados,"
+      ],
+      "last": [
+        "de hardware continuariam específicos. A recomendação é contextual, não uma afirmação de que C# sempre terá",
+        "menor consumo que todas as alternativas."
+      ]
+    },
+    {
+      "page": 18,
+      "characters": 2789,
+      "first": [
+        "18 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Estrutura proposta do repositório"
+      ],
+      "last": [
+        "controlador ou topologia mudarem, invalidar a qualificação afetada e voltar ao modo permitido de",
+        "observação/firmware."
+      ]
+    },
+    {
+      "page": 19,
+      "characters": 2725,
+      "first": [
+        "19 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Concorrência e coexistência"
+      ],
+      "last": [
+        "Usar identidade física quando disponível: barramento, endereço do dispositivo e caminho estável, com hash local",
+        "para dados identificadores. Não usar o nome amigável nem a ordem de enumeração como chave. Se a identidade"
+      ]
+    },
+    {
+      "page": 20,
+      "characters": 3008,
+      "first": [
+        "20 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "ficar ambígua após reboot, exigir remapeamento e não adivinhar qual é a bomba."
+      ],
+      "last": [
+        "Avaliar LHM primeiro para evitar dois coletores concorrentes. Se insuficiente, usar ADLX com consulta de suporte e",
+        "bridge C/C++ pequena. O estado de economia de energia pode tornar algumas métricas indisponíveis; não forçar a"
+      ]
+    },
+    {
+      "page": 21,
+      "characters": 2729,
+      "first": [
+        "21 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "iGPU a permanecer ativa apenas para preencher o widget. Driver atualizado não prova que a semântica do sensor"
+      ],
+      "last": [
+        "Um ciclo do motor após recepção da",
+        "amostra."
+      ]
+    },
+    {
+      "page": 22,
+      "characters": 2832,
+      "first": [
+        "22 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Evento Resposta proposta Critério"
+      ],
+      "last": [
+        "Lateral ×3 Placa ou MSI: não mapeado Separar motor e LED; confirmar modelo",
+        "normal/reverse."
+      ]
+    },
+    {
+      "page": 23,
+      "characters": 2722,
+      "first": [
+        "23 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Grupo Destino atual Ação pendente"
+      ],
+      "last": [
+        "armazenamento, inicialmente 1 GB, com poda explícita e estimativa mostrada ao usuário. Com 20 sensores a 1 Hz",
+        "há cerca de 1,7 milhão de amostras/dia; projetar armazenamento e batching com esse volume em mente."
+      ]
+    },
+    {
+      "page": 24,
+      "characters": 2758,
+      "first": [
+        "24 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "SQLite em WAL, escritor único, batches e fila limitada. Se a fila encher, descartar/compactar telemetria segundo"
+      ],
+      "last": [
+        "Comportamento documentado e",
+        "comprovado por canal."
+      ]
+    },
+    {
+      "page": 25,
+      "characters": 2652,
+      "first": [
+        "25 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Área Teste necessário Aceitação"
+      ],
+      "last": [
+        "7–12 dias RPM responde, proprietário",
+        "único e fallback verificado."
+      ]
+    },
+    {
+      "page": 26,
+      "characters": 2636,
+      "first": [
+        "26 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Fase Trabalho e entrega Estimativa Portão de saída"
+      ],
+      "last": [
+        "termos/licenças próprios; não presumir",
+        "integração gratuita e ilimitada."
+      ]
+    },
+    {
+      "page": 27,
+      "characters": 2796,
+      "first": [
+        "27 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Caminho Vantagem Limitação para sua necessidade"
+      ],
+      "last": [
+        "8. Comportamento comprovado após suspensão, encerramento e falha do serviço em cada canal que venha a ser",
+        "controlado."
+      ]
+    },
+    {
+      "page": 28,
+      "characters": 3219,
+      "first": [
+        "28 / 28Fan & LED Control | Planejamento 04/12/2026",
+        "Próxima ação de maior valor: completar o mapa de conexões e um registro térmico de CPU + GPU +"
+      ],
+      "last": [
+        "Autoria do plano: análise técnica para este projeto. Diagramas e decisões de arquitetura são propostas, não capacidades comprovadas. Nenhum",
+        "benchmark térmico controlado, ajuste de hardware ou implementação do produto foi executado nesta entrega."
+      ]
+    }
+  ]
+}

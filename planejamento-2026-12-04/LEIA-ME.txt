@@ -1,0 +1,32 @@
+FAN & LED CONTROL - INVESTIGACAO E PLANEJAMENTO
+Data: 04/12/2026. Fuso: America/Sao_Paulo.
+
+Abra plano.html para a versao navegavel com indice e imagens.
+Abra plano-desenvolvimento.pdf para o relatorio de 28 paginas.
+
+Conceitos visuais:
+  imagens/01-widget.png
+  imagens/02-curvas.png
+  imagens/03-iluminacao.png
+
+Os valores das imagens sao simulados. Os graficos sao conceitos de interface.
+As tabelas e equacoes do plano definem os exemplos numericos propostos.
+Nenhuma curva foi aplicada, nenhum driver foi instalado pelo agente e nenhum
+software de controle foi implementado nesta entrega.
+
+Maquina: Ryzen 5 9600X, X870E AORUS MASTER, RTX 5070 Ti, 64 GB DDR5,
+NZXT H9 Elite, MSI MAG CORELIQUID A15 360 e controladora MSI EZ120.
+Fluxo confirmado pelo usuario: base e lateral entram; topo e traseira saem.
+
+As evidencias locais e configuracoes salvas do GCC estao em evidencias/.
+As copias dos perfis GCC sao registros da investigacao, nao presets novos.
+Prompts completos das imagens: prompts-imagens.txt.
+Referencias tecnicas: referencias/ e bibliografia do plano.
+
+O script coleta-somente-leitura.ps1 e opcional: foi usado para registrar
+inventario e amostras. Nao e necessario executa-lo para ler o relatorio.
+Reexecuta-lo substitui os JSON de inventario e amostragem nesta pasta.
+
+Limite do diagnostico: a temperatura de 77 C da CPU foi relatada pelo usuario
+sob carga. Nao foi realizada leitura simultanea de CPU, iGPU, RAM, MOS e bomba.
+As leituras NVIDIA sao observacionais e nao representam o mesmo instante.

@@ -1,0 +1,1300 @@
+<Window x:Class="FanLed.Desktop.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:FanLed.Desktop.Controls"
+        xmlns:infra="clr-namespace:FanLed.Desktop.Infrastructure"
+        Title="Fan &amp; LED Control" Width="1480" Height="940" MinWidth="1180" MinHeight="700"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}" FontFamily="Segoe UI" FontSize="12.5"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <infra:EnumEqualsConverter x:Key="EnumEq"/>
+        <infra:EnumToVisibilityConverter x:Key="EnumVis"/>
+        <infra:NotEmptyToVisibilityConverter x:Key="NotEmpty"/>
+        <infra:PercentConverter x:Key="Pct"/>
+
+        <!-- Cartão de temperatura (visão geral) -->
+        <DataTemplate x:Key="TempCard">
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10"
+                    Padding="14,12" Margin="0,0,10,10" ToolTip="{Binding Tooltip}">
+                <StackPanel>
+                    <DockPanel>
+                        <Ellipse DockPanel.Dock="Right" Width="9" Height="9" Fill="{Binding QualityBrush}" VerticalAlignment="Center"/>
+                        <Path Data="{Binding Icon}" Stroke="{Binding RoleBrush}" Style="{StaticResource IconPath}" Width="18" Height="18" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <TextBlock Text="{Binding ValueText}" FontSize="28" FontWeight="SemiBold" Foreground="{Binding ValueBrush}"/>
+                        <TextBlock Text="{Binding Unit}" Style="{StaticResource Dim}" Margin="4,14,0,0"/>
+                    </StackPanel>
+                    <c:Sparkline Height="26" Values="{Binding Values}" Stroke="{Binding RoleBrush}" Margin="0,4"/>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding PeakText}" Style="{StaticResource Dim}"/>
+                        <TextBlock Text="{Binding QualityText}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Cartão compacto (faixa superior das curvas) -->
+        <DataTemplate x:Key="TempChip">
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{Binding RoleBrush}" BorderThickness="1.5" CornerRadius="10"
+                    Padding="12,8" Margin="0,0,10,0" ToolTip="{Binding Tooltip}">
+                <DockPanel>
+                    <Path Data="{Binding Icon}" Stroke="{Binding RoleBrush}" Style="{StaticResource IconPath}" Width="26" Height="26" Margin="0,0,12,0"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource DimBrush}"/>
+                        <TextBlock FontSize="20" FontWeight="SemiBold" Foreground="{Binding ValueBrush}">
+                            <Run Text="{Binding ValueText, Mode=OneWay}"/><Run Text=" °C" FontSize="13"/>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="Nav" TargetType="TabControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="232"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+                                <DockPanel Margin="0,12,0,12">
+                                    <TextBlock DockPanel.Dock="Bottom" Margin="20,0,16,0" Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                               Text="Somente leitura · nenhum comando é enviado a fans, bomba ou LEDs nesta versão."/>
+                                    <StackPanel IsItemsHost="True"/>
+                                </DockPanel>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" ContentSource="SelectedContent" Margin="22,16,22,14"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Barra superior -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="18,10">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="26" Height="26" StrokeThickness="2"/>
+                    <TextBlock Text="Fan &amp; LED Control" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Live.ProfileName}" Style="{StaticResource Dim}" Margin="14,4,0,0" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+                <Border Style="{StaticResource Badge}" HorizontalAlignment="Center" BorderBrush="#664FC3F7" Background="#1A4FC3F7" Padding="12,3">
+                    <TextBlock Text="SIMULAÇÃO · SEM ESCRITA NO HARDWARE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Live.DominantText}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                    <Ellipse Width="14" Height="14" Fill="{Binding Live.LightBrush}" Margin="0,0,8,0" ToolTip="{Binding Live.LightSource}"/>
+                    <TextBlock Text="{Binding Live.LightModeText}" Style="{StaticResource Dim}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Aviso de elevação -->
+        <Border DockPanel.Dock="Top" Background="#33F2B13A" Padding="16,8" Visibility="{Binding SensorsComplete, Converter={StaticResource InvBoolToVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Reiniciar como administrador" Command="{Binding RestartElevatedCommand}" Margin="0"/>
+                <TextBlock Text="{Binding ElevationText}" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" Style="{StaticResource Nav}" ItemContainerStyle="{StaticResource NavTab}" SelectionChanged="OnTabChanged">
+
+            <!-- ======================= VISÃO GERAL ======================= -->
+            <TabItem Header="Visão geral" Tag="&#xE80F;">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Live.MachineSummary}" Style="{StaticResource Dim}" FontSize="12.5"/>
+                        <TextBlock Text="Visão geral" Style="{StaticResource H1}"/>
+
+                        <Border Background="#1AF2B13A" BorderBrush="#55F2B13A" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12"
+                                Visibility="{Binding SetupPending, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Confirmar sensores" Command="{Binding GoToCommand}" CommandParameter="4" Margin="0,0,6,0"/>
+                                    <Button Content="Mapear conexões" Command="{Binding GoToCommand}" CommandParameter="5" Margin="0"/>
+                                </StackPanel>
+                                <TextBlock Text="&#xE946;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource WarnBrush}" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding SetupText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            </DockPanel>
+                        </Border>
+
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Content="Zerar picos" Command="{Binding ResetPeaksCommand}" Margin="0,0,10,0"/>
+                            <TextBlock Text="Temperaturas" Style="{StaticResource H2}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Live.Rows}" ItemTemplate="{StaticResource TempCard}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="Ponto verde = válido · âmbar = vínculo não confirmado · cinza = leitura antiga · vermelho = indisponível. Valor em âmbar/vermelho = curva pedindo ≥ 70%/90%. Ausência nunca é exibida como zero."/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="2*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Mapa dos grupos físicos" Style="{StaticResource H2}"/>
+                                        <c:CaseSchematic Height="360" ZoneBrushes="{Binding CaseBrushes}" Labels="{Binding CaseLabels}"/>
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                   Text="Esquema do H9 Elite: radiador do A15 no topo e fan traseira em exaustão; base e lateral em entrada. Cor = demanda calculada do grupo; RPM aparece quando o tach do grupo é mapeado em Hardware e conexões."/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Provedores de telemetria" Style="{StaticResource H2}"/>
+                                        <ItemsControl ItemsSource="{Binding Live.Providers}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,3">
+                                                        <Ellipse Width="9" Height="9" Fill="{Binding Brush}" Margin="0,0,8,0"/>
+                                                        <TextBlock Text="{Binding Name}" Width="200"/>
+                                                        <TextBlock Text="{Binding State}" Width="90" Foreground="{Binding Brush}"/>
+                                                        <TextBlock Text="{Binding Message}" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Quem está exigindo ventilação" Style="{StaticResource H2}"/>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Live.DemandText}" FontSize="30" FontWeight="SemiBold" Foreground="{Binding Live.DemandBrush}"/>
+                                            <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="30" Height="30" Margin="0,0,12,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Demanda de ventilação" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Live.DemandReason}" Style="{StaticResource Dim}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ProgressBar Value="{Binding Live.DemandValue, Mode=OneWay}" Foreground="{Binding Live.DemandBrush}" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Grupos de ventoinhas · demanda simulada e RPM medido" Style="{StaticResource H2}"/>
+                                        <ItemsControl ItemsSource="{Binding Live.Groups}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,10" ToolTip="{Binding Explanation}" Background="Transparent">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding OutputText}" FontWeight="SemiBold"/>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding RpmText}" Style="{StaticResource Dim}" Margin="0,1,14,0"/>
+                                                            <TextBlock Text="{Binding Name}"/>
+                                                            <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Padding="6,0" BorderBrush="{Binding ConnectionBrush}" Background="Transparent">
+                                                                <TextBlock Text="{Binding ConnectionText}" FontSize="10" Foreground="{Binding ConnectionBrush}"/>
+                                                            </Border>
+                                                        </DockPanel>
+                                                        <ProgressBar Value="{Binding Output, Mode=OneWay}" Foreground="{Binding BarBrush}" Margin="0,4"/>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <DockPanel>
+                                        <Path Data="{StaticResource IconDrop}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="30" Height="30" Margin="0,0,12,0" VerticalAlignment="Top"/>
+                                        <StackPanel>
+                                            <TextBlock Text="Bomba MSI A15" Style="{StaticResource H2}"/>
+                                            <TextBlock>
+                                                <Run Text="{Binding Live.Pump.ValueText, Mode=OneWay}" FontSize="22" FontWeight="SemiBold"/>
+                                                <Run Text="RPM" Foreground="{StaticResource DimBrush}"/>
+                                                <Run Text="{Binding Live.Pump.QualityText, Mode=OneWay}" Foreground="{StaticResource DimBrush}"/>
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                       Text="Mantida na operação validada do fabricante: sem Fan Stop e sem busca automática de mínimo. Passe o mouse no valor do widget para ver a origem."/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ======================= CURVAS E VENTOINHAS ======================= -->
+            <TabItem Header="Curvas e ventoinhas" Tag="&#xE9D2;">
+                <DockPanel>
+                    <!-- Rodapé: Simular → Validar → Aplicar -->
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Histórico (min)" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox Text="{Binding HistoryTestMinutes}" Width="44" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource GhostButton}" Command="{Binding SimulateCommand}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" FontFamily="{StaticResource Glyphs}" Margin="0,2,8,0"/><TextBlock Text="Simular"/></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource GhostButton}" Command="{Binding ValidateCommand}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D5;" FontFamily="{StaticResource Glyphs}" Margin="0,2,8,0"/><TextBlock Text="Validar"/></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource AccentButton}" Command="{Binding SaveCommand}" Margin="0">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE73E;" FontFamily="{StaticResource Glyphs}" Margin="0,2,8,0"/><TextBlock Text="Aplicar perfil"/></StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE946;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource AccentBrush}" Margin="0,2,8,0"/>
+                                    <TextBlock Text="{Binding PendingText}"/>
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding ApplyStages}" Margin="0,4,0,0">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Glyphs}" Foreground="{Binding Brush}" FontSize="11" Margin="0,2,5,0"/>
+                                                <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontSize="11.5"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Cartões de grupos físicos -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <TextBlock Text="Grupos físicos · clique para combinar curvas · interruptor desligado = firmware mantém o controle" Style="{StaticResource Dim}" Margin="0,0,0,6"/>
+                        <ItemsControl ItemsSource="{Binding GroupCards}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="card" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1.5" CornerRadius="10"
+                                            Padding="12,10" Margin="0,0,10,0" Cursor="Hand">
+                                        <Border.InputBindings>
+                                            <MouseBinding MouseAction="LeftClick" Command="{Binding SelectCommand}"/>
+                                        </Border.InputBindings>
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Path Data="{StaticResource IconFan}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Width="18" Height="18" Margin="0,0,8,0"/>
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Padding="6,0" BorderBrush="{Binding ConnectionBrush}" Background="Transparent">
+                                                    <TextBlock Text="{Binding ConnectionText}" FontSize="10" Foreground="{Binding ConnectionBrush}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,8,0,0">
+                                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Simulated}" IsEnabled="{Binding CanToggle}"
+                                                          ToolTip="Ligado: calcula a demanda (simulação). Desligado: firmware mantém o controle."/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding CurvesText}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding DemandText}" FontSize="20" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#4FC3F7"/>
+                                            <Setter TargetName="card" Property="Background" Value="#14304A"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- Cabeçalho e temperaturas -->
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="{Binding Live.MachineSummary}" Style="{StaticResource Dim}" FontSize="12.5"/>
+                        <TextBlock Text="Uma curva para cada componente" Style="{StaticResource H1}"/>
+                        <ItemsControl ItemsSource="{Binding Live.Rows}" ItemTemplate="{StaticResource TempChip}" Margin="0,0,0,12">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="262"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="340"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Esquerda: perfil, curvas, resposta e pontos -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Perfil em edição" Style="{StaticResource H2}"/>
+                                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfileItem}" DisplayMemberPath="Name"/>
+                                        <TextBlock Text="{Binding Draft.Description}" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,0,8"/>
+                                        <WrapPanel>
+                                            <Button Content="Desfazer" Command="{Binding RevertCommand}"/>
+                                            <Button Content="Padrão" Command="{Binding ResetDefaultCommand}" ToolTip="Restaura os pontos do plano (seção 8)"/>
+                                            <Button Content="Perfis…" Command="{Binding GoToCommand}" CommandParameter="6"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Curvas por componente" Style="{StaticResource H2}"/>
+                                        <ListBox ItemsSource="{Binding DraftCurves}" SelectedItem="{Binding SelectedCurve}" BorderThickness="0">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                                        <Rectangle Width="14" Height="4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                            <Rectangle.Fill><SolidColorBrush Color="{Binding ColorHex}"/></Rectangle.Fill>
+                                                        </Rectangle>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Name}"/>
+                                                            <TextBlock Text="{Binding Inputs, Converter={StaticResource Join}}" Style="{StaticResource Dim}"/>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}" IsEnabled="{Binding CurveSettingsEnabled}">
+                                    <StackPanel>
+                                        <TextBlock Text="Resposta da curva selecionada" Style="{StaticResource H2}"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                            <TextBlock Text="Filtro τ (s)" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Column="1" Margin="0,2" Text="{Binding SelectedCurve.SmoothingSeconds, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Row="1" Text="Histerese (°C)" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" Text="{Binding SelectedCurve.HysteresisCelsius, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Row="2" Text="Crítico (°C, vazio = sem)" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Row="2" Grid.Column="1" Margin="0,2" Text="{Binding SelectedCurve.CriticalCelsius, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" LostFocus="OnDraftFieldChanged"/>
+                                            <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Margin="0,6,0,0" Content="Sensor crítico (falta → fallback)"
+                                                      IsChecked="{Binding SelectedCurve.InputsCritical}" Click="OnDraftFieldChanged"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Pontos (°C → %)" Style="{StaticResource H2}"/>
+                                        <DataGrid ItemsSource="{Binding Points}" SelectedItem="{Binding SelectedPoint}" MaxHeight="200" CellEditEnding="OnGridEdited" SelectionMode="Single">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Temperatura °C" Binding="{Binding Temperature, UpdateSourceTrigger=LostFocus}" Width="*"/>
+                                                <DataGridTextColumn Header="Demanda %" Binding="{Binding Demand, UpdateSourceTrigger=LostFocus}" Width="*"/>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Centro: editor gráfico -->
+                        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Style="{StaticResource GlyphButton}" Content="&#xE710;"
+                                                Command="{Binding AddPointCommand}" ToolTip="Adicionar ponto no maior intervalo (ou duplo clique no gráfico)"/>
+                                        <Button Style="{StaticResource GlyphButton}" Content="&#xE738;"
+                                                Command="{Binding RemovePointCommand}" ToolTip="Remover o ponto selecionado na tabela (ou botão direito no ponto)"/>
+                                        <Button Style="{StaticResource GlyphButton}" Content="&#xE72C;"
+                                                Command="{Binding ResetCurveCommand}" ToolTip="Restaurar os pontos padrão desta curva"/>
+                                    </StackPanel>
+                                    <Path Data="{StaticResource IconPulse}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Curvas do gabinete" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding DraftCurves}" Margin="0,8,0,0">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                                <Rectangle Width="16" Height="3" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                    <Rectangle.Fill><SolidColorBrush Color="{Binding ColorHex}"/></Rectangle.Fill>
+                                                </Rectangle>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Dim}" FontSize="11.5"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding ValidationText}" Foreground="{Binding ValidationBrush}" TextWrapping="Wrap" Margin="0,8,0,0" MaxHeight="60"/>
+                                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Text="Marcador = temperatura efetiva de cada componente na própria curva. Arraste pontos da curva selecionada · duplo clique adiciona · botão direito remove."/>
+                                <Border CornerRadius="8" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" ClipToBounds="True">
+                                    <c:CurveEditor x:Name="Editor" Curves="{Binding DraftCurves}" SelectedCurve="{Binding SelectedCurve}"
+                                                   Markers="{Binding Markers}" Revision="{Binding EditorRevision}" CurveEdited="OnCurveEdited" MinHeight="260"/>
+                                </Border>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Direita: combinar curvas do grupo + laboratório -->
+                        <ScrollViewer Grid.Column="4" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                            <Path Data="{StaticResource IconLayers}" Stroke="{StaticResource AccentBrush}" Style="{StaticResource IconPath}" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Combinar curvas" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding SelectedGroup.Name, StringFormat='Grupo: {0}'}" Style="{StaticResource Dim}" Margin="0,0,0,8"/>
+                                        <StackPanel IsEnabled="{Binding GroupSettingsEnabled}">
+                                            <ComboBox ItemsSource="{Binding AggregationModes}" SelectedItem="{Binding SelectedAggregation}" Margin="0,0,0,8">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock>
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="Maior demanda (recomendado)"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding}" Value="WeightedAverage"><Setter Property="Text" Value="Média ponderada"/></DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <ItemsControl ItemsSource="{Binding GroupCurves}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,3">
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DemandText}" FontWeight="SemiBold" Width="58" TextAlignment="Right"/>
+                                                            <TextBox DockPanel.Dock="Right" Width="38" Margin="6,0" Text="{Binding Weight, UpdateSourceTrigger=LostFocus}" ToolTip="Peso"
+                                                                     Visibility="{Binding DataContext.IsWeighted, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}"/>
+                                                            <CheckBox IsChecked="{Binding Included}" Margin="0,0,8,0"/>
+                                                            <Ellipse Width="9" Height="9" Fill="{Binding ColorBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <Border BorderBrush="{StaticResource AccentBrush}" BorderThickness="1.5" CornerRadius="8" Padding="14,8" Margin="0,10,0,4" Background="#0F2A3A">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding CombineOutput}" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
+                                                <TextBlock Text="Saída" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </Border>
+                                        <TextBlock Text="{Binding CombineDominant}" Style="{StaticResource Dim}" FontStyle="Italic" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"/>
+                                        <Grid Margin="0,10,0,0" IsEnabled="{Binding GroupSettingsEnabled}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition Height="8"/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                            <TextBlock Text="Subida p.p./s" Style="{StaticResource Dim}"/>
+                                            <TextBox Grid.Row="1" Text="{Binding SelectedGroup.RiseRatePerSecond, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Column="2" Text="Descida p.p./s" Style="{StaticResource Dim}"/>
+                                            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding SelectedGroup.FallRatePerSecond, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Column="4" Text="Espera (s)" Style="{StaticResource Dim}"/>
+                                            <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding SelectedGroup.FallHoldSeconds, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Row="3" Text="Piso %" Style="{StaticResource Dim}"/>
+                                            <TextBox Grid.Row="4" Text="{Binding SelectedGroup.MinDemand, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="2" Text="Fallback %" Style="{StaticResource Dim}"/>
+                                            <TextBox Grid.Row="4" Grid.Column="2" Text="{Binding SelectedGroup.FallbackDemand, UpdateSourceTrigger=LostFocus}" LostFocus="OnDraftFieldChanged"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="4" Text="Fans" Style="{StaticResource Dim}"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="4" Text="{Binding SelectedGroup.FanCount}" VerticalAlignment="Center" Margin="4,0"/>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                                   Text="Histerese é por curva (à esquerda). Pontos e pisos são hipóteses para simular e calibrar; o piso deve ficar acima do duty mínimo medido."/>
+                                    </StackPanel>
+                                </Border>
+                                <Expander Header="Laboratório · simular temperaturas" Foreground="{StaticResource TextBrush}" Margin="0,0,0,10">
+                                    <Border Style="{StaticResource Card}" Margin="0,6,0,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                                <RadioButton Content="Sensores reais" IsChecked="{Binding UseLive}"/>
+                                                <RadioButton Content="Simular valores" IsChecked="{Binding UseSimulation}"/>
+                                            </StackPanel>
+                                            <Grid IsEnabled="{Binding UseSimulation}">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="60"/><ColumnDefinition Width="*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                                <TextBlock Text="CPU"/>
+                                                <Slider Grid.Column="1" Minimum="25" Maximum="100" Value="{Binding SimCpu}" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding SimCpu, StringFormat={}{0:0} °C}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Row="1" Text="GPU"/>
+                                                <Slider Grid.Row="1" Grid.Column="1" Minimum="25" Maximum="95" Value="{Binding SimGpu}" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SimGpu, StringFormat={}{0:0} °C}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Row="2" Text="VRM MOS"/>
+                                                <Slider Grid.Row="2" Grid.Column="1" Minimum="25" Maximum="110" Value="{Binding SimMos}" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SimMos, StringFormat={}{0:0} °C}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Row="3" Text="RAM 1"/>
+                                                <Slider Grid.Row="3" Grid.Column="1" Minimum="25" Maximum="85" Value="{Binding SimRam1}" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding SimRam1, StringFormat={}{0:0} °C}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Row="4" Text="RAM 2"/>
+                                                <Slider Grid.Row="4" Grid.Column="1" Minimum="25" Maximum="85" Value="{Binding SimRam2}" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding SimRam2, StringFormat={}{0:0} °C}" HorizontalAlignment="Right"/>
+                                                <TextBlock Grid.Row="5" Text="iGPU"/>
+                                                <Slider Grid.Row="5" Grid.Column="1" Minimum="25" Maximum="95" Value="{Binding SimIGpu}" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                                                <TextBlock Grid.Row="5" Grid.Column="2" Text="{Binding SimIGpu, StringFormat={}{0:0} °C}" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                            <TextBlock Text="Exemplos do plano (seção 8):" Style="{StaticResource Dim}" Margin="0,8,0,4"/>
+                                            <WrapPanel>
+                                                <Button Content="CPU domina" Command="{Binding LoadExampleCommand}" CommandParameter="1"/>
+                                                <Button Content="GPU domina" Command="{Binding LoadExampleCommand}" CommandParameter="2"/>
+                                                <Button Content="VRM domina" Command="{Binding LoadExampleCommand}" CommandParameter="3"/>
+                                                <Button Content="RAM domina" Command="{Binding LoadExampleCommand}" CommandParameter="4"/>
+                                            </WrapPanel>
+                                            <ItemsControl ItemsSource="{Binding SimResults}" Margin="0,6,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,6">
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Output}" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding Group}"/>
+                                                            </DockPanel>
+                                                            <TextBlock Text="{Binding Limits}" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                                       Text="Resultado estacionário (máximo das demandas + piso), sem filtros/rampas. 'Simular' no rodapé roda o histórico gravado com filtros e rampas."/>
+                                        </StackPanel>
+                                    </Border>
+                                </Expander>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ======================= ILUMINAÇÃO ======================= -->
+            <TabItem Header="Iluminação" Tag="&#xEA80;">
+                <DockPanel>
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Style="{StaticResource GhostButton}" Command="{Binding PreviewSweepCommand}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE890;" FontFamily="{StaticResource Glyphs}" Margin="0,2,8,0"/><TextBlock Text="{Binding SweepText}"/></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource AccentButton}" Command="{Binding SaveCommand}" Margin="0">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE73E;" FontFamily="{StaticResource Glyphs}" Margin="0,2,8,0"/><TextBlock Text="Aplicar"/></StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE946;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource AccentBrush}" Margin="0,2,8,0"/>
+                                <TextBlock Text="Prévia virtual de iluminação · "/>
+                                <TextBlock Text="{Binding PendingText}" Style="{StaticResource Dim}" FontSize="12.5"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="A temperatura também vira luz" Style="{StaticResource H1}"/>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="4*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                            <DockPanel IsEnabled="{Binding UsesThermalSource}">
+                                <TextBlock Text="Modo:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox ItemsSource="{Binding LightingModeOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedLightingMode}"/>
+                            </DockPanel>
+                            <DockPanel Grid.Column="2" IsEnabled="{Binding UsesThermalSource}">
+                                <TextBlock Text="Fonte:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox ItemsSource="{Binding SourceOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding SelectedSource}"/>
+                            </DockPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="430"/></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Card}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <StackPanel Margin="4,8,12,0">
+                                            <TextBlock Text="Zonas ilustrativas" Style="{StaticResource H2}"/>
+                                            <ItemsControl ItemsSource="{Binding Zones}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,4">
+                                                            <Border Width="16" Height="16" CornerRadius="4" Background="{Binding Preview}" Margin="0,2,10,0" VerticalAlignment="Top"/>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding SourceText}" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <c:CaseSchematic Grid.Column="1" Height="300" ZoneBrushes="{Binding LightCaseBrushes}" ShowFlow="False"/>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding PaletteTitle}" Style="{StaticResource H2}" FontSize="15"/>
+                                        <c:PaletteBar Stops="{Binding Lighting.Stops}" Position="{Binding PalettePosition}" Label="{Binding PaletteLabel}"
+                                                      Revision="{Binding PaletteRevision}" Margin="0,6,0,4"/>
+                                        <DockPanel Margin="0,4,0,10">
+                                            <Ellipse Width="16" Height="16" Fill="{Binding LightPreview}" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding LightPreviewText}" Style="{StaticResource Dim}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/><ColumnDefinition Width="56"/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Data="{StaticResource IconPulse}" Stroke="{StaticResource DimBrush}" Style="{StaticResource IconPath}" Width="16" Height="16" Margin="0,0,8,0"/>
+                                                <TextBlock Text="Transição suave"/>
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding TransitionOptions}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                                      SelectedValue="{Binding Transition}" VerticalAlignment="Center" HorizontalAlignment="Right" Width="120"/>
+                                            <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE706;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource DimBrush}" Margin="0,0,8,0"/>
+                                                <TextBlock Text="Brilho"/>
+                                            </StackPanel>
+                                            <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Brightness}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Brightness, Converter={StaticResource Pct}, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="2" Text="Curva do brilho" VerticalAlignment="Center" Margin="24,0,0,0"/>
+                                            <Slider Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="3" Value="{Binding Gamma}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Gamma, StringFormat={}{0:0.0}}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource DimBrush}" Margin="0,0,8,0"/>
+                                                <TextBlock Text="Alerta térmico prioritário"/>
+                                            </StackPanel>
+                                            <CheckBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Switch}" IsChecked="{Binding CriticalAlert}" HorizontalAlignment="Right"
+                                                      ToolTip="Override crítico ou fallback mostram a cor de alerta, sobrepondo a estética. Nunca desliga o resfriamento."/>
+                                            <TextBlock Grid.Row="4" Text="Sem dados" VerticalAlignment="Center" Margin="24,0,0,0"/>
+                                            <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" ItemsSource="{Binding NoDataOptions}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                                      SelectedValue="{Binding NoDataColor}" VerticalAlignment="Center" HorizontalAlignment="Right" Width="160"/>
+                                            <TextBlock Grid.Row="5" Text="Saturação" VerticalAlignment="Center" Margin="24,0,0,0"
+                                                       ToolTip="0 % = cinza · 100 % = paleta original · 200 % = cores mais intensas. Vale para a prévia e para os LEDs."/>
+                                            <Slider Grid.Row="5" Grid.Column="1" Minimum="0" Maximum="2" Value="{Binding Saturation}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                    SmallChange="0.05" LargeChange="0.25" IsSnapToTickEnabled="True" TickFrequency="0.05"/>
+                                            <TextBlock Grid.Row="5" Grid.Column="2" Text="{Binding Saturation, Converter={StaticResource Pct}}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                            <TextBlock Grid.Row="6" Text="Correção dos LEDs" VerticalAlignment="Center" Margin="24,0,0,0"
+                                                       ToolTip="Só no hardware. LEDs mostram tons baixos mais fortes que o monitor e a cor fica lavada. 1,0 = sem correção; 2,2 = cores próximas às da tela (mais puras e um pouco mais escuras)."/>
+                                            <Slider Grid.Row="6" Grid.Column="1" Minimum="1" Maximum="3" Value="{Binding LedGamma}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                    SmallChange="0.1" LargeChange="0.4" IsSnapToTickEnabled="True" TickFrequency="0.1"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="2" Text="{Binding LedGamma, StringFormat={}{0:0.0}}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <DockPanel Margin="0,4,0,0" Visibility="{Binding ShowsTemperatureRange, Converter={StaticResource BoolToVis}}"
+                                                   ToolTip="Abaixo do início fica a primeira cor (azul); acima do fim, a última (vermelho).">
+                                            <TextBlock Text="Faixa da cor" VerticalAlignment="Center" Width="150"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <TextBox Width="44" Text="{Binding RangeLow, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"/>
+                                                <TextBlock Text=" °C (azul)  até  " Style="{StaticResource Dim}" VerticalAlignment="Center"/>
+                                                <TextBox Width="44" Text="{Binding RangeHigh, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center"/>
+                                                <TextBlock Text=" °C (vermelho)" Style="{StaticResource Dim}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <TextBlock Margin="0,6,0,0" Style="{StaticResource Dim}" TextWrapping="Wrap" Text="{Binding RangeHint}"
+                                                   Visibility="{Binding ShowsRangeHint, Converter={StaticResource BoolToVis}}"/>
+                                        <DockPanel Margin="0,8,0,0" ToolTip="A cor pisca (1 s acesa, 1 s apagada) a partir desta temperatura e para 2 °C abaixo dela. Não muda as ventoinhas.">
+                                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding BlinkEnabled}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            <TextBox DockPanel.Dock="Right" Width="44" Text="{Binding BlinkAbove, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding BlinkEnabled}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding BlinkLabel}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                        <Button Content="Copiar esta iluminação para os outros perfis" Command="{Binding CopyLightingCommand}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                ToolTip="A iluminação é salva por perfil. Copia modo, faixa, cores, brilho, saturação, correção dos LEDs e alerta; curvas e grupos não mudam."/>
+                                        <StackPanel Visibility="{Binding UsesStaticColor, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                                            <TextBlock Text="Cor fixa" Style="{StaticResource Dim}"/>
+                                            <DockPanel Margin="0,4,0,0">
+                                                <TextBox DockPanel.Dock="Right" Width="80" Text="{Binding StaticColor, UpdateSourceTrigger=LostFocus}"/>
+                                                <ItemsControl ItemsSource="{Binding Swatches}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Width="24" Height="24" Padding="0" Margin="0,0,6,0" Background="{Binding}" ToolTip="{Binding}"
+                                                                    Command="{Binding DataContext.PickSwatchCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Zonas candidatas -->
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <ItemsControl ItemsSource="{Binding Zones}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,10,10">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Width="4" CornerRadius="10,0,0,10" Background="{Binding Preview}"/>
+                                                    <StackPanel Margin="12,10">
+                                                        <DockPanel>
+                                                            <Path Data="{Binding Icon}" Stroke="{StaticResource TextBrush}" Style="{StaticResource IconPath}" Width="22" Height="22" Margin="0,0,10,0"/>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                        <Border Style="{StaticResource Badge}" Margin="0,8,0,0" BorderBrush="#66B388FF" Background="#1AB388FF">
+                                                            <TextBlock Text="A validar" FontSize="10.5" Foreground="#CDB4FF"/>
+                                                        </Border>
+                                                        <ComboBox Margin="0,8,0,0" ItemsSource="{Binding SourceOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Source}"
+                                                                  Visibility="{Binding DataContext.IsPerZone, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Grid.Column="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,10" Padding="12,10">
+                                    <StackPanel>
+                                        <Path Data="{StaticResource IconHub}" Stroke="{StaticResource TextBrush}" Style="{StaticResource IconPath}" Width="22" Height="22" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="Controladora MSI EZ120" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        <Border Style="{StaticResource Badge}" Margin="0,8,0,0" BorderBrush="#66B388FF" Background="#1AB388FF">
+                                            <TextBlock Text="Integração a validar" FontSize="10.5" Foreground="#CDB4FF"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="Predefinições de iluminação" Style="{StaticResource H2}" FontSize="15" Margin="0,4,0,8"/>
+                            <UniformGrid Rows="1" Margin="0,0,0,12">
+                                <RadioButton Style="{StaticResource CardRadio}" GroupName="fx" IsChecked="{Binding SelectedEffect, Converter={StaticResource EnumEq}, ConverterParameter=Thermal}">
+                                    <DockPanel><Path Data="{StaticResource IconThermo}" Stroke="#FF8A65" Style="{StaticResource IconPath}" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                                        <StackPanel><TextBlock Text="Temperatura" FontWeight="SemiBold"/><TextBlock Text="Cor conforme a demanda ou temperatura" Style="{StaticResource Dim}" TextWrapping="Wrap"/></StackPanel></DockPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource CardRadio}" GroupName="fx" IsChecked="{Binding SelectedEffect, Converter={StaticResource EnumEq}, ConverterParameter=Static}">
+                                    <DockPanel><Path Data="{StaticResource IconDrop}" Stroke="#4FC3F7" Style="{StaticResource IconPath}" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                                        <StackPanel><TextBlock Text="Cor fixa" FontWeight="SemiBold"/><TextBlock Text="Uma cor única em todas as zonas" Style="{StaticResource Dim}" TextWrapping="Wrap"/></StackPanel></DockPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource CardRadio}" GroupName="fx" IsChecked="{Binding SelectedEffect, Converter={StaticResource EnumEq}, ConverterParameter=Breathing}">
+                                    <DockPanel><Path Data="{StaticResource IconPulse}" Stroke="#B388FF" Style="{StaticResource IconPath}" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                                        <StackPanel><TextBlock Text="Respiração" FontWeight="SemiBold"/><TextBlock Text="Aumenta e diminui o brilho, devagar" Style="{StaticResource Dim}" TextWrapping="Wrap"/></StackPanel></DockPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource CardRadio}" GroupName="fx" IsChecked="{Binding SelectedEffect, Converter={StaticResource EnumEq}, ConverterParameter=Rainbow}">
+                                    <DockPanel><Path Data="{StaticResource IconRainbow}" Stroke="#FFD54F" Style="{StaticResource IconPath}" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                                        <StackPanel><TextBlock Text="Arco-íris" FontWeight="SemiBold"/><TextBlock Text="Ciclo contínuo de cores" Style="{StaticResource Dim}" TextWrapping="Wrap"/></StackPanel></DockPanel>
+                                </RadioButton>
+                                <RadioButton Style="{StaticResource CardRadio}" GroupName="fx" Margin="0" IsChecked="{Binding SelectedEffect, Converter={StaticResource EnumEq}, ConverterParameter=PerZone}">
+                                    <DockPanel><Path Data="{StaticResource IconLayers}" Stroke="#81C784" Style="{StaticResource IconPath}" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                                        <StackPanel><TextBlock Text="Por componente" FontWeight="SemiBold"/><TextBlock Text="Cada zona segue o próprio sensor" Style="{StaticResource Dim}" TextWrapping="Wrap"/></StackPanel></DockPanel>
+                                </RadioButton>
+                            </UniformGrid>
+
+                            <Border Background="#1AF2B13A" BorderBrush="#99F2B13A" BorderThickness="1.5" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource WarnBrush}" FontSize="20" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Sensor indisponível: exibir estado sem dados" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Width="1" Background="#55F2B13A" Margin="16,0"/>
+                                    <TextBlock Grid.Column="2" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Text="Quando a fonte não estiver disponível, a iluminação mantém o estado neutro (cinza ou apagado) até os dados voltarem — nunca 'frio' por engano. O resfriamento segue a política de falha e nunca é desligado por este aviso."/>
+                                </Grid>
+                            </Border>
+
+                            <Expander Header="Editar paradas de cor (posição % → cor)" Margin="0,0,0,10">
+                                <Border Style="{StaticResource Card}" Margin="0,6,0,0">
+                                    <DataGrid ItemsSource="{Binding Lighting.Stops}" MaxHeight="220" CellEditEnding="OnGridEdited">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Posição %" Binding="{Binding Position}" Width="120"/>
+                                            <DataGridTextColumn Header="Cor (#RRGGBB)" Binding="{Binding ColorHex}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Border>
+                            </Expander>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                       Text="Saída para dispositivos RGB ainda não conectada: a prévia é virtual. Próxima fase: processo separado com OpenRGB SDK local (placa 048D:5711, depois A15/fans/RAM), só zonas enumeradas e um controlador por canal. Respiração/arco-íris devem usar o efeito interno do dispositivo."/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ======================= HISTÓRICO ======================= -->
+            <TabItem Header="Histórico" Tag="&#xE81C;">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="Histórico" Style="{StaticResource H1}"/>
+                        <WrapPanel Margin="0,0,0,10">
+                            <TextBlock Text="Período" VerticalAlignment="Center" Margin="0,0,8,6"/>
+                            <ComboBox ItemsSource="{Binding HistoryPeriods}" DisplayMemberPath="Label" SelectedItem="{Binding HistoryPeriod}" Width="110" Margin="0,0,16,6"/>
+                            <CheckBox Style="{StaticResource Switch}" Content="Ao vivo" IsChecked="{Binding HistoryLive}" Margin="0,0,16,6"/>
+                            <Button Content="Atualizar" Command="{Binding RefreshHistoryCommand}"/>
+                            <Button Content="Exportar CSV com contexto" Command="{Binding ExportHistoryCommand}"/>
+                            <Button Content="Abrir pasta de dados" Command="{Binding OpenDataFolderCommand}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Left" Width="230" Style="{StaticResource Card}" Margin="0,0,12,0" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Séries" Style="{StaticResource H2}"/>
+                            <ItemsControl ItemsSource="{Binding HistoryToggles}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding On}" Margin="0,3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Rectangle Width="14" Height="3" Fill="{Binding Brush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource TextBrush}"/>
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                       Text="Marcadores âmbar = eventos (perfil, provedor, mapeamento, erro). Passe o mouse para ler valores alinhados no tempo. Janelas longas mostram o máximo de cada intervalo; lacunas não viram zero."/>
+                        </StackPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}" Height="250">
+                                <c:TimeChart Title="Temperaturas" Unit="°C" Series="{Binding TempSeries}" Events="{Binding ChartEvents}"
+                                             WindowSeconds="{Binding HistorySeconds}" EndTime="{Binding HistoryEnd}"/>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Height="210">
+                                <c:TimeChart Title="Demanda calculada dos grupos (após rampas)" Unit="%" YMin="0" YMax="100" Series="{Binding DemandSeries}"
+                                             Events="{Binding ChartEvents}" WindowSeconds="{Binding HistorySeconds}" EndTime="{Binding HistoryEnd}"/>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Height="190">
+                                <c:TimeChart Title="RPM medido (bomba e tach mapeados)" Unit="RPM" MinSpan="400" Series="{Binding RpmSeries}"
+                                             Events="{Binding ChartEvents}" WindowSeconds="{Binding HistorySeconds}" EndTime="{Binding HistoryEnd}"/>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Resumo do período" Style="{StaticResource H2}"/>
+                                    <ItemsControl ItemsSource="{Binding HistorySummaries}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,2">
+                                                    <Rectangle Width="14" Height="3" Fill="{Binding Brush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Label}" Width="160"/>
+                                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Dim}" FontSize="12"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding DataFolder, StringFormat='Dados em {0}'}" Style="{StaticResource Dim}" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <DockPanel>
+                                    <DockPanel DockPanel.Dock="Top">
+                                        <Button DockPanel.Dock="Right" Content="Atualizar eventos" Command="{Binding RefreshEventsCommand}" Margin="0"/>
+                                        <TextBlock Text="Eventos (início, perfis, provedores, mapeamento, erros)" Style="{StaticResource H2}"/>
+                                    </DockPanel>
+                                    <DataGrid ItemsSource="{Binding Events}" IsReadOnly="True" Margin="0,6,0,0" Height="240">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Horário" Binding="{Binding Time}" Width="120"/>
+                                            <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="100"/>
+                                            <DataGridTextColumn Header="Mensagem" Binding="{Binding Message}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ======================= SENSORES ======================= -->
+            <TabItem Header="Sensores" Tag="&#xE9D9;">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Sensores" Style="{StaticResource H1}"/>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Mapeamento físico (papel → sensor)" Style="{StaticResource H2}"/>
+                            <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="Sugestões automáticas nascem NÃO confirmadas. Confirme cada vínculo comparando com GCC/HWiNFO ou com uma carga conhecida. Trocar o sensor desmarca a confirmação."/>
+                            <ItemsControl ItemsSource="{Binding Bindings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="30"/>
+                                                <ColumnDefinition Width="80"/>
+                                                <ColumnDefinition Width="430"/>
+                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="120"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Path Data="{Binding Icon}" Stroke="{Binding RoleBrush}" Style="{StaticResource IconPath}" Width="18" Height="18" HorizontalAlignment="Left"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                            <ComboBox Grid.Column="2" ItemsSource="{Binding Options}" SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding SensorId}"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding Live}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+                                            <CheckBox Grid.Column="4" Content="Confirmado" IsChecked="{Binding Verified}" Margin="8,0,0,0"/>
+                                            <TextBlock Grid.Column="5" Text="{Binding Hint}" Style="{StaticResource Dim}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Content="Sugerir para papéis vazios" Command="{Binding SuggestBindingsCommand}"/>
+                                <Button Content="Salvar vínculos" Command="{Binding SaveBindingsCommand}" Style="{StaticResource AccentButton}" Padding="12,5"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <TextBox DockPanel.Dock="Right" Width="240" Text="{Binding SensorFilter, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtrar por nome, hardware, ID ou validação"/>
+                                <TextBlock DockPanel.Dock="Right" Text="&#xE721;" FontFamily="{StaticResource Glyphs}" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Árvore do hardware (somente leitura)" Style="{StaticResource H2}" Margin="0" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <DataGrid ItemsSource="{Binding Sensors}" IsReadOnly="True">
+                                <DataGrid.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.ContainerStyle>
+                                            <Style TargetType="GroupItem">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="GroupItem">
+                                                            <Expander IsExpanded="True" Foreground="{StaticResource TextBrush}" Margin="0,2,0,0">
+                                                                <Expander.Header>
+                                                                    <TextBlock>
+                                                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                        <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=' · {0} sensores'}" Foreground="{StaticResource DimBrush}"/>
+                                                                    </TextBlock>
+                                                                </Expander.Header>
+                                                                <ItemsPresenter/>
+                                                            </Expander>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </GroupStyle.ContainerStyle>
+                                    </GroupStyle>
+                                </DataGrid.GroupStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Sensor (original)" Binding="{Binding Name}" Width="170"/>
+                                    <DataGridTextColumn Header="Amigável (candidato)" Binding="{Binding Friendly}" Width="140"/>
+                                    <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="90"/>
+                                    <DataGridTextColumn Header="Valor" Binding="{Binding Value}" Width="70"/>
+                                    <DataGridTextColumn Header="Unid." Binding="{Binding Unit}" Width="50"/>
+                                    <DataGridTemplateColumn Header="Qualidade" Width="150">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="8" Height="8" Fill="{Binding QualityBrush}" Margin="4,0,6,0"/>
+                                                    <TextBlock Text="{Binding Quality}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Período" Binding="{Binding Period}" Width="60"/>
+                                    <DataGridTextColumn Header="Timeout" Binding="{Binding Timeout}" Width="62"/>
+                                    <DataGridTextColumn Header="Origem" Binding="{Binding Provider}" Width="58"/>
+                                    <DataGridTextColumn Header="Validação" Binding="{Binding Validation}" Width="170"/>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ======================= HARDWARE E CONEXÕES ======================= -->
+            <TabItem Header="Hardware e conexões" Tag="&#xE703;">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Hardware e conexões" Style="{StaticResource H1}"/>
+                        <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,10" FontSize="12.5"
+                                   Text="Ficha física de cada grupo (plano, seção 18): onde está ligado, tipo de sinal, splitter/hub e qual tach representa o grupo. É documentação para a calibração futura — nada aqui envia comandos, e conexões desconhecidas ficam em somente leitura."/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="190"/><ColumnDefinition Width="150"/><ColumnDefinition Width="170"/><ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="170"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Grupo físico" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="1" Text="Controlador" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="2" Text="Header / porta" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="3" Text="Sinal" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="4" Text="Tach (RPM do grupo)" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="5" Text="RPM agora" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="6" Text="Splitter" Style="{StaticResource Dim}"/>
+                                    <TextBlock Grid.Column="7" Text="Estado do mapeamento" Style="{StaticResource Dim}"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Connections}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="190"/><ColumnDefinition Width="150"/><ColumnDefinition Width="170"/><ColumnDefinition Width="130"/>
+                                                            <ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="170"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="0,0,8,0">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+                                                        </StackPanel>
+                                                        <ComboBox Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding DataContext.ControllerOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Controller}"/>
+                                                        <ComboBox Grid.Column="2" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding DataContext.ConnectorOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedItem="{Binding Connector}"/>
+                                                        <ComboBox Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding DataContext.SignalOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Signal}"/>
+                                                        <ComboBox Grid.Column="4" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding TachOptions}"
+                                                                  SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding Tach}"/>
+                                                        <TextBlock Grid.Column="5" Text="{Binding RpmText}" VerticalAlignment="Center"/>
+                                                        <CheckBox Grid.Column="6" Style="{StaticResource Switch}" IsChecked="{Binding Splitter}" VerticalAlignment="Center"/>
+                                                        <DockPanel Grid.Column="7" VerticalAlignment="Center">
+                                                            <Ellipse Width="9" Height="9" Fill="{Binding StateBrush}" Margin="0,0,6,0"/>
+                                                            <ComboBox ItemsSource="{Binding DataContext.StateOptions, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                      SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding State}"/>
+                                                        </DockPanel>
+                                                    </Grid>
+                                                    <DockPanel Margin="190,6,0,0">
+                                                        <TextBlock Text="Notas" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=LostFocus}"/>
+                                                    </DockPanel>
+                                                    <DockPanel Margin="190,6,0,0" Visibility="{Binding ExtraTachs, Converter={StaticResource NotEmpty}}">
+                                                        <TextBlock Text="Outros headers do grupo" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                                   ToolTip="Fans do mesmo grupo ligadas em headers diferentes (sem splitter). O RPM do grupo vira a média dos tachs válidos."/>
+                                                        <ItemsControl ItemsSource="{Binding ExtraTachs}">
+                                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <CheckBox IsChecked="{Binding IsChecked}" Margin="0,0,14,0"><TextBlock Text="{Binding Label}"/></CheckBox>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </DockPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Salvar conexões" Command="{Binding SaveConnectionsCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Headers e tach lidos agora no Super I/O (somente leitura)" Style="{StaticResource H2}"/>
+                                <DataGrid ItemsSource="{Binding Headers}" IsReadOnly="True" MaxHeight="300">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Header candidato" Binding="{Binding Header}" Width="150"/>
+                                        <DataGridTextColumn Header="Origem" Binding="{Binding Original}" Width="200"/>
+                                        <DataGridTextColumn Header="RPM" Binding="{Binding Rpm}" Width="120"/>
+                                        <DataGridTextColumn Header="Controle (leitura)" Binding="{Binding Control}" Width="120"/>
+                                        <DataGridTextColumn Header="Usado por" Binding="{Binding ClaimedBy}" Width="200"/>
+                                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Text="Nomes de header são candidatos do mapa X870 AORUS (IT8696E/IT87952E). Controle 'indisponível' no IT8696E é coerente com headers em modo DC/tensão."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Como mapear sem enviar comandos" Style="{StaticResource H2}"/>
+                                <TextBlock TextWrapping="Wrap" Text="1. Anote fisicamente qual cabo vai a cada header (CPU_FAN, CPU_OPT, SYS_FAN1–6) ou ao hub MSI EZ120."/>
+                                <TextBlock TextWrapping="Wrap" Text="2. Escolha o tach cujo RPM acompanha o grupo: compare com a curva do BIOS/GCC sob carga natural (jogo, render) — nunca forçando duty."/>
+                                <TextBlock TextWrapping="Wrap" Text="3. Hub/splitter costuma reportar o tach de uma única fan: marque 'Splitter' e registre nas notas."/>
+                                <TextBlock TextWrapping="Wrap" Text="4. 'Declarado' = informado por você; 'Confirmado' = conferido no gabinete. O controle real (fase 3) exige calibração de start/min duty por canal."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ======================= PERFIS ======================= -->
+            <TabItem Header="Perfis" Tag="&#xE8F1;">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Perfis" Style="{StaticResource H1}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="330"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Card}" VerticalAlignment="Stretch">
+                            <DockPanel>
+                                <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                    <Button Content="Ativar na simulação" Command="{Binding ActivateManagedCommand}" Style="{StaticResource AccentButton}" Padding="12,5"/>
+                                    <Button Content="Editar curvas" Command="{Binding EditManagedCommand}"/>
+                                    <Button Content="Importar…" Command="{Binding ImportCommand}"/>
+                                    <Button Content="Restaurar padrões" Command="{Binding RestoreDefaultsCommand}" ToolTip="Recria perfis padrão ausentes sem alterar os existentes"/>
+                                </WrapPanel>
+                                <ListBox ItemsSource="{Binding ManagedProfiles}" SelectedItem="{Binding Managed}" BorderThickness="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="2,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                                    <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Padding="6,0" BorderBrush="#664CC97A" Background="#1A4CC97A"
+                                                            Visibility="{Binding Active, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="ativo" FontSize="10" Foreground="{StaticResource OkBrush}"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Meta}" Style="{StaticResource Dim}"/>
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" TextWrapping="Wrap" MaxWidth="280"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Detalhes" Style="{StaticResource H2}"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                            <TextBlock Text="Nome" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Column="1" Text="{Binding RenameText}" Margin="0,2"/>
+                                            <TextBlock Grid.Row="1" Text="Descrição" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding DescriptionText}" Margin="0,2"/>
+                                        </Grid>
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button Content="Salvar nome e descrição" Command="{Binding RenameManagedCommand}"/>
+                                            <Button Content="Exportar…" Command="{Binding ExportManagedCommand}"/>
+                                            <Button Content="Reverter para a versão anterior" Command="{Binding RevertManagedCommand}"/>
+                                            <Button Content="Excluir" Command="{Binding DeleteManagedCommand}" BorderBrush="#66E5574F"/>
+                                        </WrapPanel>
+                                        <DockPanel Margin="0,10,0,0">
+                                            <Button DockPanel.Dock="Right" Content="Duplicar" Command="{Binding DuplicateManagedCommand}" Margin="8,0,0,0"/>
+                                            <TextBlock Text="Novo nome" VerticalAlignment="Center" Width="90"/>
+                                            <TextBox Text="{Binding NewName}"/>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <TextBlock Text="Validação" Style="{StaticResource H2}"/>
+                                        <ItemsControl ItemsSource="{Binding ManageValidation}">
+                                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1"/></DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock Text="Comparar com" Style="{StaticResource H2}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                            <ComboBox ItemsSource="{Binding CompareTargets}" DisplayMemberPath="Label" SelectedItem="{Binding CompareTarget}" Width="280" HorizontalAlignment="Left"/>
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding DiffLines}">
+                                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding StringFormat='•  {0}'}" TextWrapping="Wrap" Margin="0,1"/></DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ======================= CONFIGURAÇÕES ======================= -->
+            <TabItem Header="Configurações" Tag="&#xE713;">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+                        <TextBlock Text="Configurações" Style="{StaticResource H1}"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Inicialização" Style="{StaticResource H2}"/>
+                                <CheckBox Style="{StaticResource Switch}" Content="Iniciar com o Windows (sessão do usuário)" IsChecked="{Binding StartWithWindows}" Margin="0,4"/>
+                                <CheckBox Style="{StaticResource Switch}" Content="Iniciar com o Windows elevado (tarefa agendada, sem prompt do UAC)" IsChecked="{Binding StartElevated}" Margin="0,4"/>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="54,0,0,4" Text="{Binding StartElevatedText}"/>
+                                <CheckBox Style="{StaticResource Switch}" Content="Mostrar o widget ao iniciar" IsChecked="{Binding WidgetOnStart}" Margin="0,4"/>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Com o serviço de controle ativo, o app recebe dele as leituras de CPU/placa/RAM e não precisa de administrador. Sem o serviço, o LHM do próprio app só lê CPU/placa/RAM como administrador. A escrita nas ventoinhas e nas luzes fica sempre no serviço (seção Controle real)."/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Controle real (fase 3)" Style="{StaticResource H2}"/>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,6" Text="{Binding ControlServiceText}"/>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                           Text="Grupos que o serviço pode controlar (só canais aprovados no ensaio supervisionado; a bomba fica sempre com a BIOS):"/>
+                                <ItemsControl ItemsSource="{Binding ControlGroups}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding On}" Margin="0,3"><TextBlock Text="{Binding Label}"/></CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <CheckBox IsChecked="{Binding ExternalChannelsReleased}" Margin="0,6,0,0">
+                                    <TextBlock TextWrapping="Wrap" Text="Liberar SYS_FAN4 e SYS_FAN5 para o serviço (o GCC precisa ficar fechado)"/>
+                                </CheckBox>
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ControlEnabled}" Margin="0,8,0,4">
+                                    <TextBlock Text="Ligar o controle real nos grupos marcados"/>
+                                </CheckBox>
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LightingControlEnabled}" Margin="0,8,0,2">
+                                    <TextBlock TextWrapping="Wrap" Text="Aplicar a cor térmica nas luzes do gabinete (uma cor para tudo; a RAM fica de fora)"/>
+                                </CheckBox>
+                                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="54,0,0,4" Text="{Binding LightingServiceText}"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,4">
+                                    <Button Content="Devolver tudo ao firmware (ventoinhas e luzes)" Command="{Binding ReleaseAllCommand}" Margin="0,0,8,0" Padding="12,4"/>
+                                    <Button Content="Reconhecer falhas" Command="{Binding ResetFaultsCommand}" Margin="0,0,8,0" Padding="12,4"/>
+                                    <Button Content="Relatório de estabilidade (24 h)" Command="{Binding SoakReportCommand}" Padding="12,4"/>
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding ControlChannelLines}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding}" FontFamily="Consolas" Style="{StaticResource Dim}"/></DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Widget" Style="{StaticResource H2}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="Auto"/><RowDefinition Height="34"/><RowDefinition Height="34"/><RowDefinition Height="34"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <TextBlock Text="Variante" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1" Width="300" HorizontalAlignment="Left" VerticalAlignment="Center" ItemsSource="{Binding LayoutOptions}"
+                                              SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Widget.Layout}"/>
+                                    <TextBlock Grid.Row="1" Text="Sensores exibidos" Margin="0,6,0,0"/>
+                                    <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding WidgetRoles}" Margin="0,6,0,6">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding On}" Margin="0,0,16,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Grid.Row="2" Text="Opacidade" VerticalAlignment="Center"/>
+                                    <DockPanel Grid.Row="2" Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Widget.WidgetOpacity, Converter={StaticResource Pct}}" Width="48" TextAlignment="Right"/>
+                                        <Slider Minimum="0.3" Maximum="1" Value="{Binding Widget.WidgetOpacity}" Width="300" HorizontalAlignment="Left"/>
+                                    </DockPanel>
+                                    <TextBlock Grid.Row="3" Text="Escala (100–250%)" VerticalAlignment="Center"/>
+                                    <DockPanel Grid.Row="3" Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Widget.Scale, Converter={StaticResource Pct}}" Width="48" TextAlignment="Right"/>
+                                        <Slider Minimum="1" Maximum="2.5" Value="{Binding Widget.Scale}" TickFrequency="0.25" IsSnapToTickEnabled="True" Width="300" HorizontalAlignment="Left"/>
+                                    </DockPanel>
+                                    <TextBlock Grid.Row="4" Text="Gráfico (minutos)" VerticalAlignment="Center"/>
+                                    <TextBox Grid.Row="4" Grid.Column="1" Width="60" HorizontalAlignment="Left" VerticalAlignment="Center" Text="{Binding Widget.ChartMinutes, UpdateSourceTrigger=LostFocus}"/>
+                                    <WrapPanel Grid.Row="5" Grid.Column="1" Margin="0,6,0,0">
+                                        <CheckBox Style="{StaticResource Switch}" Content="Mostrar gráfico" IsChecked="{Binding Widget.ShowChart}" Margin="0,4,24,4"/>
+                                        <CheckBox Style="{StaticResource Switch}" Content="Mostrar grupos" IsChecked="{Binding Widget.ShowGroups}" Margin="0,4,24,4"/>
+                                        <CheckBox Style="{StaticResource Switch}" Content="Sempre no topo" IsChecked="{Binding Widget.Topmost}" Margin="0,4,24,4"/>
+                                        <CheckBox Style="{StaticResource Switch}" Content="Sem transparência (acessibilidade)" IsChecked="{Binding Widget.NoTransparency}" Margin="0,4,24,4"/>
+                                    </WrapPanel>
+                                </Grid>
+                                <TextBlock Text="{Binding HotkeyText}" Style="{StaticResource Dim}" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Histórico e retenção" Style="{StaticResource H2}"/>
+                                <CheckBox Style="{StaticResource Switch}" Content="Gravar histórico (SQLite local)" IsChecked="{Binding HistoryEnabled}" Margin="0,4"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,6">
+                                    <TextBlock Text="Retenção de 1 s (horas)" Width="200" VerticalAlignment="Center"/>
+                                    <TextBox Width="60" Text="{Binding HistoryRetentionHours, UpdateSourceTrigger=LostFocus}"/>
+                                    <TextBlock Text="Teto (MB)" Margin="24,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBox Width="70" Text="{Binding HistoryMaxMb, UpdateSourceTrigger=LostFocus}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding HistorySizeText}" Style="{StaticResource Dim}"/>
+                                <TextBlock Text="{Binding RestartNote}" Style="{StaticResource Dim}"/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Content="Limpar histórico…" Command="{Binding ClearHistoryCommand}" BorderBrush="#66E5574F"/>
+                                    <Button Content="Abrir pasta de dados" Command="{Binding OpenDataFolderCommand}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Manutenção e diagnóstico" Style="{StaticResource H2}"/>
+                                <WrapPanel>
+                                    <Button Content="Abrir logs" Command="{Binding OpenLogsCommand}"/>
+                                    <Button Content="Exportar diagnóstico (JSON local)" Command="{Binding ExportDiagnosticsCommand}"/>
+                                    <Button Content="Reiniciar como administrador" Command="{Binding RestartElevatedCommand}"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding VersionText}" Style="{StaticResource Dim}" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Background="#1A2196F3">
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource Dim}" FontSize="12"
+                                       Text="Segurança: esta versão não possui caminho de escrita em hardware. Grupos ficam em simulação ou somente monitoramento; a bomba fica sempre com o firmware. O controle real será habilitado canal a canal após a qualificação física (fase 3)."/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

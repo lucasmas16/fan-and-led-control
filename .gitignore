@@ -1,0 +1,27 @@
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+planejamento-2026-12-04/tmp/
+*.zip
+dist/
+
+# pacotes restaurados localmente
+packages/
+*.nupkg
+*.snupkg
+
+# segredos e credenciais locais (não apagar do disco; só ficar fora do Git)
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa
+id_ed25519
+credentials.json
+**/secrets.json
+appsettings.*.local.json
+**/chrome-profile/

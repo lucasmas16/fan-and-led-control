@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfICFileInfoIndex xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ICFileInfoIndex>
+    <KeyIndex>1</KeyIndex>
+    <APPIndex>Fan</APPIndex>
+    <Description>Profile 2</Description>
+    <CreatedTime>2025-09-25T15:18:43.8048565-03:00</CreatedTime>
+    <IsSelected>false</IsSelected>
+    <IsDummy>false</IsDummy>
+  </ICFileInfoIndex>
+  <ICFileInfoIndex>
+    <KeyIndex>0</KeyIndex>
+    <APPIndex>Fan</APPIndex>
+    <Description>Ultra Silent</Description>
+    <CreatedTime>2025-09-08T20:47:48.1644415-03:00</CreatedTime>
+    <IsSelected>true</IsSelected>
+    <IsDummy>false</IsDummy>
+  </ICFileInfoIndex>
+</ArrayOfICFileInfoIndex>
