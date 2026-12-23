@@ -53,7 +53,7 @@ public sealed class CurveEditor : FrameworkElement
         var r = Plot;
         dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x14, 0x18, 0x1F)), null, new Rect(0, 0, ActualWidth, ActualHeight));
         var grid = new Pen(new SolidColorBrush(Color.FromRgb(0x2A, 0x31, 0x3C)), 1);
-        var label = new SolidColorBrush(Color.FromRgb(0x8A, 0x94, 0xA6));
+        var label = new SolidColorBrush(Color.FromRgb(0x9A, 0xA6, 0xB8));
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         for (double t = XMin; t <= XMax + 0.01; t += 10)
@@ -70,9 +70,28 @@ public sealed class CurveEditor : FrameworkElement
         }
 
         var curves = Curves?.ToList() ?? [];
+        _labels.Clear();
         foreach (var c in curves.Where(c => c != SelectedCurve)) DrawCurve(dc, c, false, dpi);
         if (SelectedCurve is not null) DrawCurve(dc, SelectedCurve, true, dpi);
+        PlaceLabels(dc);
     }
+
+    // Rótulos dos marcadores: desenhados por último, com fundo, e empurrados para baixo quando um cobriria o outro.
+    private readonly List<(FormattedText Text, Point At)> _labels = [];
+    private void PlaceLabels(DrawingContext dc)
+    {
+        var placed = new List<Rect>();
+        foreach (var (text, at) in Enumerable.Reverse(_labels))
+        {
+            var box = new Rect(Math.Min(at.X, Plot.Right - text.Width - 8), Math.Max(Plot.Top, at.Y), text.Width + 8, text.Height + 2);
+            for (int i = 0; i < 12 && placed.Any(p => p.IntersectsWith(box)); i++) box.Y += box.Height;
+            if (box.Bottom > Plot.Bottom) { box.Y = Math.Max(Plot.Top, at.Y); while (box.Y > Plot.Top && placed.Any(p => p.IntersectsWith(box))) box.Y -= box.Height; }
+            placed.Add(box);
+            dc.DrawRoundedRectangle(LabelBack, null, box, 4, 4);
+            dc.DrawText(text, new Point(box.X + 4, box.Y + 1));
+        }
+    }
+    private static readonly Brush LabelBack = new SolidColorBrush(Color.FromArgb(0xD8, 0x14, 0x18, 0x1F));
 
     private void DrawCurve(DrawingContext dc, CurveDefinition c, bool selected, double dpi)
     {
@@ -106,7 +125,8 @@ public sealed class CurveEditor : FrameworkElement
             var dash = new Pen(brush, 1) { DashStyle = DashStyles.Dot };
             dc.DrawLine(dash, new Point(s.X, Plot.Bottom), s);
             dc.DrawEllipse(brush, new Pen(Brushes.Black, 1), s, 6, 6);
-            Text(dc, $"{c.Name.Split(' ')[0]} {t:0}° → {d:0}%", new Point(s.X + 8, s.Y - 18), brush, dpi);
+            _labels.Add((new FormattedText($"{c.Name.Split(' ')[0]} {t:0}° → {d:0}%", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new Typeface("Segoe UI"), 12, brush, dpi), new Point(s.X + 9, s.Y - 20)));
         }
     }
 

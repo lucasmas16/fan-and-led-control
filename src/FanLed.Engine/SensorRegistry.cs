@@ -12,11 +12,19 @@ public sealed class SensorRegistry
     private readonly object _gate = new();
     private readonly Dictionary<string, SensorDescriptor> _descriptors = [];
     private readonly Dictionary<string, SensorSample> _latest = [];
+    private IReadOnlyList<SensorDescriptor>? _sorted;
+
+    /// <summary>Muda a cada cadastro; permite repassar a lista de sensores só quando ela muda.</summary>
+    public int DescriptorsVersion { get; private set; } = Random.Shared.Next(1, int.MaxValue / 2);
 
     public void Register(IEnumerable<SensorDescriptor> descriptors)
     {
         lock (_gate)
+        {
             foreach (var d in descriptors) _descriptors[d.SensorId] = d;
+            _sorted = null;
+            DescriptorsVersion++;
+        }
     }
 
     public void Ingest(IEnumerable<SensorSample> samples)
@@ -33,7 +41,7 @@ public sealed class SensorRegistry
 
     public IReadOnlyList<SensorDescriptor> Descriptors
     {
-        get { lock (_gate) return _descriptors.Values.OrderBy(d => d.ProviderId).ThenBy(d => d.HardwareName).ThenBy(d => d.OriginalName).ToList(); }
+        get { lock (_gate) return _sorted ??= _descriptors.Values.OrderBy(d => d.ProviderId).ThenBy(d => d.HardwareName).ThenBy(d => d.OriginalName).ToList(); }
     }
 
     public SensorDescriptor? Descriptor(string id)

@@ -5,8 +5,8 @@ namespace FanLed.Engine;
 public sealed record LightingFrame(Rgb Color, double? Position, string Source, bool NoData, bool Alert = false, bool Blink = false);
 
 /// <summary>
-/// Iluminação térmica (plano, seção 10): demanda combinada, temperatura de componente ou
-/// margem normalizada q = clamp((T − Tbaixo)/(Talto − Tbaixo), 0, 1). Sem dados → cor neutra.
+/// Iluminação térmica (plano, seção 10): velocidade das ventoinhas ou temperatura de um
+/// componente na faixa q = clamp((T − Tbaixo)/(Talto − Tbaixo), 0, 1). Sem dados → cor neutra.
 /// </summary>
 public sealed class ThermalColorMapper
 {
@@ -44,20 +44,6 @@ public sealed class ThermalColorMapper
                 var r = snapshot?.Get(_settings.SourceRole);
                 if (r is null || !r.IsUsable(allowUnverified)) return (null, ThermalRoles.DisplayName(_settings.SourceRole) + " sem dados");
                 return (Normalize(_settings.SourceRole, r.Value!.Value) * 100, ThermalRoles.DisplayName(_settings.SourceRole));
-            }
-            case LightingMode.NormalizedMargin:
-            {
-                if (snapshot is null) return (null, "sem dados");
-                double? best = null;
-                string src = "sem dados";
-                foreach (var (role, _) in _settings.Ranges)
-                {
-                    var r = snapshot.Get(role);
-                    if (!r.IsUsable(allowUnverified)) continue;
-                    var q = Normalize(role, r.Value!.Value);
-                    if (best is null || q > best) { best = q; src = $"margem · {ThermalRoles.DisplayName(role)}"; }
-                }
-                return (best * 100, src);
             }
             default:
                 return (null, "modo desconhecido");
@@ -101,32 +87,6 @@ public sealed class ThermalColorMapper
     public static bool HasThermalAlert(EngineResult? engine) =>
         engine?.Groups.Any(g => g.Mode != GroupMode.MonitorOnly && (g.CriticalOverride || g.FallbackActive)) ?? false;
 
-    /// <summary>
-    /// Cor de uma zona: no efeito PerZone usa a temperatura normalizada da fonte da zona
-    /// (RAM usa o módulo mais quente); nos demais, a cor global.
-    /// </summary>
-    public (Rgb color, string source, bool noData) ZoneColor(LightingZone zone, EngineResult? engine, ThermalSnapshot? snapshot, bool allowUnverified)
-    {
-        if (_settings.CriticalAlertPriority && HasThermalAlert(engine))
-            return (Scale(ColorHex.Parse(_settings.AlertColorHex)), "alerta térmico", false);
-        if (_settings.Effect == LightingEffect.PerZone && zone.SourceRole is ThermalRole role)
-        {
-            double? best = null;
-            var roles = role is ThermalRole.Ram1 or ThermalRole.Ram2 ? new[] { ThermalRole.Ram1, ThermalRole.Ram2 } : [role];
-            foreach (var r in roles)
-            {
-                var reading = snapshot?.Get(r);
-                if (reading is null || !reading.IsUsable(allowUnverified)) continue;
-                var q = Normalize(r, reading.Value!.Value) * 100;
-                if (best is null || q > best) best = q;
-            }
-            var name = role is ThermalRole.Ram1 or ThermalRole.Ram2 ? "RAM (mais quente)" : ThermalRoles.DisplayName(role);
-            return best is null ? (ColorHex.Parse(_settings.NoDataColorHex), name + " sem dados", true) : (Palette(best), $"{name} · {best:0}%", false);
-        }
-        var (pos, src) = ResolvePosition(engine, snapshot, allowUnverified);
-        return (ColorAt(pos), src, pos is null && DependsOnTelemetry);
-    }
-
     private Rgb Palette(double? position)
     {
         if (position is null || _stops.Length == 0) return ColorHex.Parse(_settings.NoDataColorHex);
@@ -153,21 +113,7 @@ public sealed class ThermalColorMapper
             return Scale(ColorHex.Parse(_settings.StaticColorHex));
         if (_settings.Effect == LightingEffect.Rainbow)
             return Scale(LightingEffects.Hue(0));
-        if (position is null || _stops.Length == 0)
-            return ColorHex.Parse(_settings.NoDataColorHex);
-
-        var p = Math.Clamp(position.Value, 0, 100);
-        if (p <= _stops[0].pos) return Scale(_stops[0].color);
-        if (p >= _stops[^1].pos) return Scale(_stops[^1].color);
-        for (int i = 1; i < _stops.Length; i++)
-        {
-            if (p > _stops[i].pos) continue;
-            var (pa, a) = _stops[i - 1];
-            var (pb, b) = _stops[i];
-            var t = (p - pa) / (pb - pa);
-            return Scale(Lerp(a, b, t));
-        }
-        return Scale(_stops[^1].color);
+        return Palette(position);
     }
 
     /// <summary>Quadro com transição temporal suave (2–5 s) até a cor alvo.</summary>
@@ -274,7 +220,7 @@ public static class LightingEffects
         return new Rgb((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
     }
 
-    /// <summary>Cor animada de uma zona no instante <paramref name="seconds"/>.</summary>
+    /// <summary>Cor animada de uma área da prévia no instante <paramref name="seconds"/>.</summary>
     public static Rgb Animate(LightingEffect effect, Rgb baseColor, double seconds, int zoneIndex, ThermalColorMapper mapper) => effect switch
     {
         LightingEffect.Breathing => Dim(baseColor, BreathingFactor(seconds)),

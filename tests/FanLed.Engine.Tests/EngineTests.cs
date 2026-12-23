@@ -95,6 +95,18 @@ public class EngineTests
     }
 
     [Fact]
+    public void Critical_temperature_never_lowers_what_the_curve_already_asks()
+    {
+        var profile = DefaultProfiles.Balanced();
+        profile.FindGroup("radiador")!.FallbackDemand = 60;
+        var engine = new ThermalEngine(profile);
+        var d = engine.Evaluate(ThermalSnapshot.FromValues(TimeSpan.Zero, Temps(95, 40, 40, 40))).Group("radiador")!;
+        Assert.True(d.CriticalOverride);
+        Assert.True(d.Output > 60, $"saída {d.Output}");
+        Assert.Equal(d.Desired!.Value, d.Output!.Value, 6);
+    }
+
+    [Fact]
     public void Rise_rate_limits_increase_and_fall_waits_hold_time()
     {
         var engine = new ThermalEngine(DefaultProfiles.Balanced());
@@ -152,14 +164,10 @@ public class EngineTests
     }
 
     [Fact]
-    public void Weighted_average_mode_is_supported()
+    public void Cold_components_never_dilute_a_hot_one()
     {
-        var p = DefaultProfiles.Balanced();
-        var g = p.FindGroup("lateral")!;
-        g.Aggregation = AggregationMode.WeightedAverage;
-        g.Weights = new() { ["cpu"] = 1, ["gpu"] = 1, ["ram"] = 1, ["vrm"] = 1 };
-        var d = new ThermalEngine(p).Evaluate(ThermalSnapshot.FromValues(TimeSpan.Zero, Temps(77, 58, 52, 47))).Group("lateral")!;
-        Assert.Equal((76 + 51 + 29.6667 + 39) / 4, d.Aggregated!.Value, 3);
+        var d = new ThermalEngine(DefaultProfiles.Balanced()).Evaluate(ThermalSnapshot.FromValues(TimeSpan.Zero, Temps(77, 58, 52, 47))).Group("lateral")!;
+        Assert.Equal(76, d.Aggregated!.Value, 3); // só a CPU quente: vale a demanda dela, sem média
     }
 
     [Fact]

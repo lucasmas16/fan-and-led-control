@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using FanLed.Control;
 using FanLed.Desktop.Controls;
 using FanLed.Desktop.Infrastructure;
 using FanLed.Desktop.Services;
@@ -17,7 +18,7 @@ namespace FanLed.Desktop.ViewModels;
 /// <summary>Índices das páginas da navegação lateral (plano, seção 12).</summary>
 public static class Pages
 {
-    public const int Overview = 0, Curves = 1, Lighting = 2, History = 3, Sensors = 4, Hardware = 5, Profiles = 6, Settings = 7;
+    public const int Overview = 0, Curves = 1, Lighting = 2, Profiles = 3, History = 4, Settings = 5, Sensors = 6, Hardware = 7;
 }
 
 public sealed class PointRow(MainViewModel owner, int index, CurvePoint p) : ObservableObject
@@ -26,14 +27,6 @@ public sealed class PointRow(MainViewModel owner, int index, CurvePoint p) : Obs
     public int Index { get; } = index;
     public double Temperature { get => _t; set { if (Set(ref _t, value)) owner.OnPointRowEdited(this); } }
     public double Demand { get => _d; set { if (Set(ref _d, value)) owner.OnPointRowEdited(this); } }
-}
-
-public sealed class SimResultRow(string group, string output, string dominant, string limits)
-{
-    public string Group { get; } = group;
-    public string Output { get; } = output;
-    public string Dominant { get; } = dominant;
-    public string Limits { get; } = limits;
 }
 
 /// <summary>Curva dentro do painel "Combinar curvas" do grupo selecionado.</summary>
@@ -50,15 +43,9 @@ public sealed class GroupCurveRow(MainViewModel owner, GroupPolicy group, CurveD
         {
             if (value == Included) return;
             if (value) group.CurveIds.Add(Curve.Id); else group.CurveIds.Remove(Curve.Id);
-            if (value && group.Aggregation == AggregationMode.WeightedAverage && !group.Weights.ContainsKey(Curve.Id)) group.Weights[Curve.Id] = 1;
             OnPropertyChanged();
             owner.DraftEdited();
         }
-    }
-    public double Weight
-    {
-        get => group.Weights.TryGetValue(Curve.Id, out var w) ? w : 1;
-        set { group.Weights[Curve.Id] = value; OnPropertyChanged(); owner.DraftEdited(); }
     }
     public string DemandText { get => _demandText; set => Set(ref _demandText, value); }
 }
@@ -75,7 +62,10 @@ public sealed class GroupCardRow(MainViewModel owner, GroupPolicy group) : Obser
     public string Name => Group.Name;
     public bool IsPump => Group.Kind == ChannelKind.Pump;
     public bool CanToggle => !IsPump;
-    /// <summary>Ligado = calcula demanda (simulação); desligado = firmware mantém o controle (somente monitoramento).</summary>
+    private string _liveText = "";
+    /// <summary>O que está acontecendo de verdade agora neste grupo (velocidade aplicada e rotação medida).</summary>
+    public string LiveText { get => _liveText; set => Set(ref _liveText, value); }
+    /// <summary>Ligado = o perfil controla o grupo; desligado = a BIOS cuida dele neste perfil.</summary>
     public bool Simulated
     {
         get => Group.Mode == GroupMode.Simulated;
@@ -103,22 +93,23 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly MonitoringHost _host;
     private Profile? _draft;
+    /// <summary>Como o rascunho está gravado no disco: compara as mudanças sem reler os arquivos a cada arraste.</summary>
+    private Profile? _saved;
     private int _draftBaseVersion;
+    private int _page = -1;
     private CurveDefinition? _selectedCurve;
     private GroupPolicy? _selectedGroup;
     private string _validationText = "";
     private Brush _validationBrush = Palette.Ok;
     private int _editorRevision;
     private IReadOnlyDictionary<string, double?> _markers = new Dictionary<string, double?>();
-    private bool _useLive = true;
-    private double _simCpu = 77, _simGpu = 58, _simMos = 52, _simRam1 = 47, _simRam2 = 45, _simIGpu = 45;
     private Profile? _selectedProfileItem;
     private bool _suppressPointEvents;
     private int _seenBindingsVersion;
     private PointRow? _selectedPoint;
     private string _combineOutput = "—";
     private string _combineDominant = "";
-    private string _pendingText = "Prévia: nenhuma alteração pendente";
+    private string _pendingText = "";
     private bool _hasPending;
     private int _historyTestMinutes = 10;
     private DateTime _lastSlowRefresh = DateTime.MinValue;
@@ -133,11 +124,10 @@ public sealed partial class MainViewModel : ObservableObject
         BuildConnections();
 
         SaveCommand = new RelayCommand(_ => ApplyWithPreview(), _ => _draft is not null);
-        RevertCommand = new RelayCommand(() => LoadDraft(_host.Profiles.LoadAll().FirstOrDefault(p => p.Id == _draft?.Id) ?? _host.Profile));
+        RevertCommand = new RelayCommand(_ => LoadDraft(_host.Profiles.LoadAll().FirstOrDefault(p => p.Id == _draft?.Id) ?? _host.Profile), _ => HasPending);
         ResetDefaultCommand = new RelayCommand(ResetToDefault);
         ExportCommand = new RelayCommand(() => ExportProfile(_draft));
         ImportCommand = new RelayCommand(Import);
-        LoadExampleCommand = new RelayCommand(p => LoadExample(Convert.ToInt32(p)));
         SimulateCommand = new RelayCommand(SimulateInHistory);
         ValidateCommand = new RelayCommand(ShowValidation);
         AddPointCommand = new RelayCommand(AddPoint, _ => _selectedCurve is not null);
@@ -155,9 +145,8 @@ public sealed partial class MainViewModel : ObservableObject
         PreviewSweepCommand = new RelayCommand(ToggleSweep);
         SaveConnectionsCommand = new RelayCommand(SaveConnections);
         InitManagement();
-        RefreshEvents();
-        RefreshHistory();
         RefreshOverview();
+        ApplyControlStatus();
     }
 
     public LiveViewModel Live { get; }
@@ -165,10 +154,10 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Esconde o aviso de administrador quando as leituras vêm do serviço de controle.</summary>
     public bool SensorsComplete => _host.SensorsComplete;
     public string ElevationText => _host.UsingService
-        ? "Leituras pelo serviço de controle: CPU, placa e RAM disponíveis sem administrador."
+        ? "Leituras pelo serviço de controle."
         : _host.Elevated
-        ? "Executando como administrador: sensores de CPU/placa/RAM liberados se o driver PawnIO estiver instalado."
-        : "Serviço de controle não respondeu e o app está sem elevação: temperatura da CPU, Super I/O (VRM/fans) e RAM ficam indisponíveis. Reinicie como administrador.";
+        ? "O serviço de controle não respondeu. O app está lendo os sensores sozinho, como administrador."
+        : "O serviço de controle não respondeu. Sem ele, as temperaturas da CPU, da placa e da RAM só aparecem como administrador.";
     private bool _lastSensorsComplete;
     public string DataFolder => AppPaths.Root;
     public ICommand GoToCommand { get; }
@@ -180,8 +169,62 @@ public sealed partial class MainViewModel : ObservableObject
     public Profile? SelectedProfileItem
     {
         get => _selectedProfileItem;
-        set { if (Set(ref _selectedProfileItem, value) && value is not null && value.Id != _draft?.Id) LoadDraft(value); }
+        set
+        {
+            if (value is null || value.Id == _draft?.Id) { Set(ref _selectedProfileItem, value); return; }
+            // Recusou descartar: a lista volta para o perfil que continua em edição.
+            if (!ConfirmDiscard()) { Application.Current.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(SelectedProfileItem))); return; }
+            Set(ref _selectedProfileItem, value);
+            LoadDraft(value);
+        }
     }
+
+    /// <summary>Pergunta antes de jogar fora alterações ainda não aplicadas. true = pode seguir.</summary>
+    public bool ConfirmDiscard() => !HasPending || _draft is null || Confirm(
+        $"O perfil \"{_draft.Name}\" tem alterações que ainda não foram aplicadas.\n\nDescartar essas alterações?", "Alterações não aplicadas");
+
+    private static bool Confirm(string text, string title) => (Owner is { } w
+        ? MessageBox.Show(w, text, title, MessageBoxButton.YesNo, MessageBoxImage.Question)
+        : MessageBox.Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Question)) == MessageBoxResult.Yes;
+
+    /// <summary>Perfil em uso pelo serviço. Trocar aqui vale na hora.</summary>
+    public Profile? ActiveProfile
+    {
+        get => Profiles.FirstOrDefault(p => p.Id == _host.Profile.Id);
+        set { if (value is not null && value.Id != _host.Profile.Id) Activate(value.Id); }
+    }
+
+    private void Activate(string id)
+    {
+        if (_host.Profiles.LoadAll().FirstOrDefault(p => p.Id == id) is not { } p) return;
+        _host.ApplyProfile(p);
+        OnActiveProfileChanged();
+    }
+
+    private string? _seenActiveId;
+    private void OnActiveProfileChanged()
+    {
+        _seenActiveId = _host.Profile.Id;
+        if (!HasPending && _draft?.Id != _host.Profile.Id && Profiles.FirstOrDefault(p => p.Id == _host.Profile.Id) is { } p) LoadDraft(p);
+        RefreshManagedProfiles();
+        OnPropertyChanged(nameof(ActiveProfile));
+        UpdatePending();
+    }
+
+    /// <summary>Página aberta (-1 = janela minimizada): só ela é recalculada a cada ciclo.</summary>
+    public void SetPage(int page)
+    {
+        if (page == _page) return;
+        _page = page;
+        SetLightingVisible(page == Pages.Lighting);
+        OnPropertyChanged(nameof(ApplyBarVisible));
+        if (page == Pages.History) { RefreshEvents(); RefreshHistory(); }
+        if (page == Pages.Settings) OnPropertyChanged(nameof(HistorySizeText));
+        RefreshPage(slow: true);
+    }
+
+    /// <summary>A barra de aplicar fica nas páginas de edição e acompanha o usuário enquanto houver algo pendente.</summary>
+    public bool ApplyBarVisible => _page is Pages.Curves or Pages.Lighting || HasPending;
     public Profile? Draft
     {
         get => _draft;
@@ -196,11 +239,9 @@ public sealed partial class MainViewModel : ObservableObject
     public IEnumerable<GroupPolicy>? DraftGroups => _draft?.Groups;
     public IEnumerable<GroupPolicy>? SimulatedGroups => _draft?.Groups.Where(g => g.Kind == ChannelKind.Fan);
     public ObservableCollection<PointRow> Points { get; } = [];
-    public ObservableCollection<SimResultRow> SimResults { get; } = [];
     public ObservableCollection<GroupCurveRow> GroupCurves { get; } = [];
     public ObservableCollection<GroupCardRow> GroupCards { get; } = [];
     public ObservableCollection<StageRow> ApplyStages { get; } = [];
-    public IReadOnlyList<AggregationMode> AggregationModes { get; } = Enum.GetValues<AggregationMode>();
 
     public CurveDefinition? SelectedCurve
     {
@@ -217,31 +258,16 @@ public sealed partial class MainViewModel : ObservableObject
         {
             if (!Set(ref _selectedGroup, value)) return;
             OnPropertyChanged(nameof(GroupSettingsEnabled));
-            OnPropertyChanged(nameof(IsWeighted));
             BuildGroupCurves();
             foreach (var c in GroupCards) c.IsSelected = c.Group == value;
-            RecomputeSimulation();
+            RecomputeDemand();
         }
     }
     public bool GroupSettingsEnabled => _selectedGroup is { Kind: ChannelKind.Fan };
-    public bool IsWeighted => _selectedGroup?.Aggregation == AggregationMode.WeightedAverage;
-    public AggregationMode SelectedAggregation
-    {
-        get => _selectedGroup?.Aggregation ?? AggregationMode.Max;
-        set
-        {
-            if (_selectedGroup is null || _selectedGroup.Aggregation == value) return;
-            _selectedGroup.Aggregation = value;
-            if (value == AggregationMode.WeightedAverage)
-                foreach (var id in _selectedGroup.CurveIds) _selectedGroup.Weights.TryAdd(id, 1);
-            OnPropertyChanged(); OnPropertyChanged(nameof(IsWeighted));
-            DraftEdited();
-        }
-    }
     public string CombineOutput { get => _combineOutput; private set => Set(ref _combineOutput, value); }
     public string CombineDominant { get => _combineDominant; private set => Set(ref _combineDominant, value); }
     public string PendingText { get => _pendingText; private set => Set(ref _pendingText, value); }
-    public bool HasPending { get => _hasPending; private set => Set(ref _hasPending, value); }
+    public bool HasPending { get => _hasPending; private set { if (!Set(ref _hasPending, value)) return; OnPropertyChanged(nameof(ApplyBarVisible)); System.Windows.Input.CommandManager.InvalidateRequerySuggested(); } }
     public int HistoryTestMinutes { get => _historyTestMinutes; set => Set(ref _historyTestMinutes, Math.Clamp(value, 1, 24 * 60)); }
 
     public int EditorRevision { get => _editorRevision; set => Set(ref _editorRevision, value); }
@@ -249,21 +275,11 @@ public sealed partial class MainViewModel : ObservableObject
     public string ValidationText { get => _validationText; private set => Set(ref _validationText, value); }
     public Brush ValidationBrush { get => _validationBrush; private set => Set(ref _validationBrush, value); }
 
-    public bool UseLive { get => _useLive; set { if (Set(ref _useLive, value)) { OnPropertyChanged(nameof(UseSimulation)); RecomputeSimulation(); } } }
-    public bool UseSimulation { get => !_useLive; set => UseLive = !value; }
-    public double SimCpu { get => _simCpu; set { if (Set(ref _simCpu, value)) RecomputeSimulation(); } }
-    public double SimGpu { get => _simGpu; set { if (Set(ref _simGpu, value)) RecomputeSimulation(); } }
-    public double SimMos { get => _simMos; set { if (Set(ref _simMos, value)) RecomputeSimulation(); } }
-    public double SimRam1 { get => _simRam1; set { if (Set(ref _simRam1, value)) RecomputeSimulation(); } }
-    public double SimRam2 { get => _simRam2; set { if (Set(ref _simRam2, value)) RecomputeSimulation(); } }
-    public double SimIGpu { get => _simIGpu; set { if (Set(ref _simIGpu, value)) RecomputeSimulation(); } }
-
     public ICommand SaveCommand { get; }
     public ICommand RevertCommand { get; }
     public ICommand ResetDefaultCommand { get; }
     public ICommand ExportCommand { get; }
     public ICommand ImportCommand { get; }
-    public ICommand LoadExampleCommand { get; }
     public ICommand SimulateCommand { get; }
     public ICommand ValidateCommand { get; }
     public ICommand AddPointCommand { get; }
@@ -275,15 +291,24 @@ public sealed partial class MainViewModel : ObservableObject
         Profiles.Clear();
         foreach (var p in _host.Profiles.LoadAll()) Profiles.Add(p);
         var pick = Profiles.FirstOrDefault(p => p.Id == selectId) ?? Profiles.FirstOrDefault();
-        if (pick is not null) LoadDraft(pick);
+        // Mexer na lista (duplicar, restaurar padrões) não apaga o que está sendo editado.
+        if (HasPending && pick is not null && pick.Id == _draft?.Id && pick.Version == _draftBaseVersion)
+        {
+            _selectedProfileItem = pick;
+            OnPropertyChanged(nameof(SelectedProfileItem));
+        }
+        else if (pick is not null) LoadDraft(pick);
+        _seenActiveId = _host.Profile.Id;
+        OnPropertyChanged(nameof(ActiveProfile));
         RefreshManagedProfiles();
     }
 
     private void LoadDraft(Profile p)
     {
         var draft = ProfileStore.Clone(p);
-        if (draft.Lighting.Zones.Count == 0) draft.Lighting.Zones = DefaultProfiles.DefaultZones();
         _draftBaseVersion = p.Version;
+        _saved = ProfileStore.Clone(draft);
+        ApplyStages.Clear();
         Draft = draft;
         _selectedProfileItem = Profiles.FirstOrDefault(x => x.Id == p.Id);
         OnPropertyChanged(nameof(SelectedProfileItem));
@@ -291,10 +316,10 @@ public sealed partial class MainViewModel : ObservableObject
         BuildGroupCards();
         _selectedGroup = null;
         SelectedGroup = draft.Groups.FirstOrDefault(g => g.Kind == ChannelKind.Fan);
-        BuildZones();
+        NotifyLighting();
         LightingChanged();
         Validate();
-        RecomputeSimulation();
+        RecomputeDemand();
         UpdatePending();
     }
 
@@ -320,16 +345,24 @@ public sealed partial class MainViewModel : ObservableObject
         if (_draft is null) return;
         foreach (var c in GroupCards)
         {
-            c.CurvesText = c.IsPump ? "firmware do A15" : string.Join(" + ", c.Group.CurveIds.Select(id => _draft.FindCurve(id)?.Name.Split(' ')[0] ?? id));
+            c.CurvesText = c.IsPump ? "sempre com a BIOS" : string.Join(" + ", c.Group.CurveIds.Select(id => _draft.FindCurve(id)?.Name.Split(' ')[0] ?? id));
             var conn = _host.Settings.Connections.FirstOrDefault(x => x.GroupId == c.Group.Id);
             (c.ConnectionText, c.ConnectionBrush) = conn?.State switch
             {
-                MappingState.Confirmed => ("conexão confirmada", Palette.Ok),
+                MappingState.Confirmed => ("", Palette.Ok),
                 MappingState.Declared => ("a validar", Palette.Unverified),
                 _ => ("não mapeado", Palette.Stale),
             };
             c.IsSelected = c.Group == _selectedGroup;
         }
+        RefreshGroupCardLive();
+    }
+
+    private void RefreshGroupCardLive()
+    {
+        foreach (var c in GroupCards)
+            if (Live.Groups.FirstOrDefault(g => g.Id == c.Group.Id) is { } g)
+                c.LiveText = c.IsPump ? $"{Live.Pump.ValueText} RPM" : $"{g.OutputText} · {g.RpmText}";
     }
 
     private void BuildGroupCurves()
@@ -350,6 +383,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Chamado pelo editor gráfico e por campos de configuração.</summary>
     public void DraftEdited()
     {
+        ApplyStages.Clear();
         if (_selectedCurve is not null && Points.Count != _selectedCurve.Points.Count) RebuildPointRows();
         else if (_selectedCurve is not null)
         {
@@ -363,19 +397,23 @@ public sealed partial class MainViewModel : ObservableObject
         }
         RefreshGroupCardTexts();
         Validate();
-        RecomputeSimulation();
-        LightingChanged();
+        RecomputeDemand();
+        if (_page == Pages.Lighting) LightingChanged();
         UpdatePending();
     }
 
     private void UpdatePending()
     {
         if (_draft is null) return;
-        var saved = _host.Profiles.LoadAll().FirstOrDefault(p => p.Id == _draft.Id);
-        var n = saved is null ? 1 : ProfileDiff.Compare(saved, _draft).Count;
+        var n = _saved is null ? 1 : ProfileDiff.Compare(_saved, _draft).Count;
         HasPending = n > 0;
-        PendingText = n == 0 ? "Prévia: nenhuma alteração pendente" : $"Prévia: {n} alteração(ões) não aplicada(s) em {_draft.Name}";
+        PendingText = n > 0 ? $"{(n == 1 ? "1 alteração ainda não aplicada" : $"{n} alterações ainda não aplicadas")} em {_draft.Name}"
+            : _draft.Id != _host.Profile.Id ? $"Editando {_draft.Name}. O perfil em uso é {_host.Profile.Name}."
+            : $"{_draft.Name} está em uso, sem alterações pendentes";
+        OnPropertyChanged(nameof(ApplyText));
     }
+
+    public string ApplyText => HasPending || _draft?.Id == _host.Profile.Id ? "Aplicar" : "Usar este perfil";
 
     private void Validate()
     {
@@ -386,28 +424,28 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Estado estacionário: avalia o rascunho com um motor novo (sem filtros/rampas acumulados),
-    /// mostrando a demanda pura de cada grupo para as temperaturas escolhidas.
+    /// O que as curvas em edição pedem com as temperaturas de agora, sem os filtros e rampas acumulados no serviço.
     /// </summary>
-    public void RecomputeSimulation()
+    public void RecomputeDemand()
     {
         if (_draft is null) return;
-        SimResults.Clear();
         if (!ProfileValidator.Validate(_draft).IsValid)
         {
-            SimResults.Add(new SimResultRow("—", "—", "corrija os erros do perfil", ""));
             CombineOutput = "—";
             CombineDominant = "corrija os erros do perfil";
             return;
         }
 
-        var result = new ThermalEngine(ProfileStore.Clone(_draft)).Evaluate(CurrentSnapshot());
+        if (Live.State?.Snapshot is not { } snapshot)
+        {
+            CombineOutput = "—";
+            CombineDominant = "Aguardando as leituras";
+            return;
+        }
+        var result = new ThermalEngine(ProfileStore.Clone(_draft)).Evaluate(snapshot);
         foreach (var g in result.Groups)
         {
-            var output = g.Mode == GroupMode.MonitorOnly ? "firmware" : g.Desired is double d ? $"{d:0.#}%" : "—";
-            var demands = string.Join("  ", g.Demands.Select(kv => $"{kv.Key} {(kv.Value is double v ? $"{v:0.#}%" : "n/d")}"));
-            SimResults.Add(new SimResultRow(g.GroupName, output, g.DominantName ?? (g.Mode == GroupMode.MonitorOnly ? "—" : "nenhum"),
-                (demands + (g.ActiveLimits.Count > 0 ? "  · " + string.Join("; ", g.ActiveLimits) : "")).Trim()));
+            var output = g.Mode == GroupMode.MonitorOnly ? "BIOS" : g.Desired is double d ? $"{d:0.#}%" : "—";
             var card = GroupCards.FirstOrDefault(c => c.Group.Id == g.GroupId);
             if (card is not null) card.DemandText = output;
         }
@@ -417,40 +455,18 @@ public sealed partial class MainViewModel : ObservableObject
             row.DemandText = c?.Demand is double d ? $"{d:0}%" : c?.Status == CurveStatus.MissingCritical ? "sem sensor" : "n/d";
         }
         var sel = _selectedGroup is null ? null : result.Group(_selectedGroup.Id);
-        CombineOutput = sel is null ? "—" : sel.Mode == GroupMode.MonitorOnly ? "firmware" : sel.Desired is double o ? $"{o:0}%" : "—";
+        CombineOutput = sel is null ? "—" : sel.Mode == GroupMode.MonitorOnly ? "BIOS" : sel.Desired is double o ? $"{o:0}%" : "—";
         CombineDominant = sel switch
         {
             null => "",
-            { Mode: GroupMode.MonitorOnly } => "Somente monitoramento: o firmware mantém o controle",
-            { CriticalOverride: true } => "Override crítico: temperatura acima do limite",
-            { FallbackActive: true } => "Fallback: sensor crítico ausente",
-            { DominantName: { } n } => $"{n.Split(' ')[0]} determina a ventilação" + (sel.ActiveLimits.Count > 0 ? $" · {string.Join("; ", sel.ActiveLimits)}" : ""),
+            { Mode: GroupMode.MonitorOnly } => "A BIOS mantém o controle deste grupo",
+            { CriticalOverride: true } => "Temperatura crítica: ventilação de segurança",
+            { FallbackActive: true } => "Sensor ausente: ventilação de segurança",
+            { DominantName: { } n } => $"{n.Split(' ')[0]} está mandando na ventilação" + (sel.ActiveLimits.Count > 0 ? $" · {string.Join("; ", sel.ActiveLimits)}" : ""),
             _ => "Nenhuma curva com dados",
         };
         Markers = result.Curves.ToDictionary(c => c.CurveId, c => c.EffectiveInput);
         EditorRevision++;
-    }
-
-    private ThermalSnapshot CurrentSnapshot()
-    {
-        if (_useLive && Live.State is { } s) return s.Snapshot;
-        return ThermalSnapshot.FromValues(TimeSpan.Zero, new Dictionary<ThermalRole, double?>
-        {
-            [ThermalRole.Cpu] = SimCpu, [ThermalRole.Gpu] = SimGpu, [ThermalRole.VrmMos] = SimMos,
-            [ThermalRole.Ram1] = SimRam1, [ThermalRole.Ram2] = SimRam2, [ThermalRole.IGpu] = SimIGpu,
-        });
-    }
-
-    private void LoadExample(int n)
-    {
-        UseLive = false;
-        (SimCpu, SimGpu, SimMos, SimRam1, SimRam2) = n switch
-        {
-            1 => (77d, 58d, 52d, 47d, 47d),
-            2 => (50d, 75d, 60d, 45d, 45d),
-            3 => (50d, 45d, 85d, 45d, 45d),
-            _ => (50d, 45d, 50d, 65d, 65d),
-        };
     }
 
     // ---------- Editor: barra de ferramentas ----------
@@ -496,11 +512,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var conn = _host.Settings.Connections.FirstOrDefault(c => c.GroupId == g.Id);
             var connText = conn is null || conn.State == MappingState.Unmapped
-                ? "conexão não mapeada (somente leitura)"
+                ? "conexão não informada"
                 : $"{Labels.Controller(conn.Controller)} {conn.Connector} · {Labels.Signal(conn.Signal)} · {(conn.State == MappingState.Confirmed ? "confirmada" : "a validar")}";
             if (g.Mode == GroupMode.MonitorOnly)
             {
-                lines.Add($"{g.Name}: firmware mantém o controle · {connText}");
+                lines.Add($"{g.Name}: a BIOS mantém o controle · {connText}");
                 continue;
             }
             var sources = g.CurveIds.Select(id => p.FindCurve(id)).Where(c => c is not null).Select(c =>
@@ -513,7 +529,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }));
                 return $"{c.Name.Split(' ')[0]} ← {roles}";
             });
-            lines.Add($"{g.Name}: {(g.Aggregation == AggregationMode.Max ? "maior demanda" : "média ponderada")} de [{string.Join("; ", sources)}] · piso {g.MinDemand:0}% · fallback {g.FallbackDemand:0}% · {connText}");
+            lines.Add($"{g.Name}: vale quem pedir mais de [{string.Join("; ", sources)}] · mínimo {g.MinDemand:0}% · sem sensor {g.FallbackDemand:0}% · {connText}");
         }
         return lines;
     }
@@ -524,10 +540,10 @@ public sealed partial class MainViewModel : ObservableObject
         var r = ProfileValidator.Validate(_draft);
         var sections = new List<ReportSection>
         {
-            new(r.IsValid ? "✓ Sem erros" : $"✗ {r.Errors.Count} erro(s) — não pode ser aplicado", r.Errors.Count == 0 ? ["Pontos crescentes, demanda monotônica, pisos e fallbacks coerentes."] : r.Errors),
+            new(r.IsValid ? "✓ Sem erros" : $"✗ {r.Errors.Count} erro(s) — não pode ser aplicado", r.Errors.Count == 0 ? ["Pontos em ordem, ventilação sempre crescente e mínimos coerentes."] : r.Errors),
         };
         if (r.Warnings.Count > 0) sections.Add(new("Avisos", r.Warnings));
-        sections.Add(new("Canais afetados, fontes, mínimos e fallback", ChannelLines(_draft)));
+        sections.Add(new("Grupos, sensores e mínimos", ChannelLines(_draft)));
         ReportWindow.Show(Owner, "Validar perfil", $"{_draft.Name} (rascunho sobre v{_draftBaseVersion})", sections);
     }
 
@@ -541,14 +557,16 @@ public sealed partial class MainViewModel : ObservableObject
         var sections = new List<ReportSection>
         {
             new($"Mudanças em relação à v{_draftBaseVersion}", diff.Count == 0 ? ["Nenhuma mudança: aplicar apenas reativa este perfil."] : diff),
-            new("Canais afetados, fontes, mínimos e fallback", ChannelLines(_draft)),
+            new("Grupos, sensores e mínimos", ChannelLines(_draft)),
             new("O que acontece ao aplicar", [
-                "1. O perfil é salvo com versão nova (gravação atômica + .bak para reverter).",
-                "2. O motor de simulação passa a usar este perfil imediatamente.",
-                "3. Nenhum comando é enviado a ventoinhas, bomba ou LEDs: esta versão não tem caminho de escrita (fase 3 do plano)."]),
+                "1. O perfil é salvo em uma versão nova. A anterior fica guardada e pode ser recuperada em Perfis.",
+                Live.Control is { ControlEnabled: true } ? "2. O serviço passa a usar este perfil nas ventoinhas em cerca de 1 segundo, respeitando a velocidade de subida e descida."
+                    : "2. As ventoinhas continuam com a BIOS, porque o controle está desligado ou o serviço não respondeu.",
+                Live.Control is { LightingEnabled: true } ? "3. As luzes do gabinete passam a seguir a iluminação deste perfil."
+                    : "3. As luzes continuam com o efeito da placa, porque o controle das luzes está desligado."]),
         };
         if (r.Warnings.Count > 0) sections.Add(new("Avisos", r.Warnings));
-        if (ReportWindow.Show(Owner, "Aplicar perfil", $"{_draft.Name} → v{_draftBaseVersion + 1}", sections, primary: "Aplicar na simulação")) SaveDraft();
+        if (ReportWindow.Show(Owner, "Aplicar perfil", $"{_draft.Name} → v{_draftBaseVersion + 1}", sections, primary: "Aplicar")) SaveDraft();
     }
 
     private void SaveDraft()
@@ -559,14 +577,10 @@ public sealed partial class MainViewModel : ObservableObject
             var saved = _host.Profiles.Save(_draft, _draftBaseVersion);
             _host.ApplyProfile(saved);
             ReloadProfiles(saved.Id);
-            ValidationText = $"Salvo como v{saved.Version} e ativo na simulação. Nenhum comando foi enviado ao hardware.";
+            ValidationText = $"Perfil salvo (versão {saved.Version}).";
             ValidationBrush = Palette.Ok;
-            ApplyStages.Clear();
-            ApplyStages.Add(new("", $"Perfil salvo (v{saved.Version})", Palette.Ok));
-            ApplyStages.Add(new("", "Ativo na simulação", Palette.Ok));
-            ApplyStages.Add(new("", "Comando aceito: não enviado (sem escrita nesta versão)", Palette.Dim));
-            ApplyStages.Add(new("", "Lido de volta: não aplicável", Palette.Dim));
-            ApplyStages.Add(new("", "RPM respondeu: não aplicável", Palette.Dim));
+            _appliedAt = DateTimeOffset.Now;
+            RefreshApplyStages();
         }
         catch (ProfileConflictException ex)
         {
@@ -628,9 +642,9 @@ public sealed partial class MainViewModel : ObservableObject
             ];
         }
         sections.Add(new("Como ler", [
-            "Replay segundo a segundo das temperaturas gravadas, com filtros, histerese, pisos e rampas de cada perfil.",
-            "Lacunas do histórico entram como sensor indisponível (podem acionar fallback), nunca como zero.",
-            "Resultado de simulação: nenhum comando foi enviado ao hardware."]));
+            "Replay segundo a segundo das temperaturas gravadas, com a suavização, os mínimos e as velocidades de subida e descida de cada perfil.",
+            "Lacunas do histórico entram como sensor indisponível (podem acionar a ventilação de segurança), nunca como zero.",
+            "Este teste não muda as ventoinhas."]));
         ReportWindow.Show(Owner, "Simular no histórico", $"Últimos {HistoryTestMinutes} min · {steps.Count} passos de 1 s", sections,
             chart: chart, chartSeconds: steps.Count, chartUnit: "%");
     }
@@ -654,7 +668,7 @@ public sealed partial class MainViewModel : ObservableObject
         BuildGroupCards();
         _selectedGroup = null;
         SelectedGroup = def.Groups.FirstOrDefault(g => g.Kind == ChannelKind.Fan);
-        BuildZones();
+        NotifyLighting();
         DraftEdited();
     }
 
@@ -667,6 +681,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Import()
     {
+        if (!ConfirmDiscard()) return;
         var dlg = new OpenFileDialog { Filter = "Perfil (*.json)|*.json" };
         if (dlg.ShowDialog() != true) return;
         try
@@ -701,18 +716,49 @@ public sealed partial class MainViewModel : ObservableObject
             _lastSensorsComplete = _host.SensorsComplete;
             OnPropertyChanged(nameof(SensorsComplete)); OnPropertyChanged(nameof(ElevationText));
         }
-        if (_useLive) RecomputeSimulation();
-        RefreshOverview();
-        if (DateTime.UtcNow - _lastSlowRefresh > TimeSpan.FromSeconds(2))
+        if (_seenBindingsVersion != _host.BindingsVersion) { _seenBindingsVersion = _host.BindingsVersion; BuildBindings(); }
+        if (_seenActiveId != _host.Profile.Id) OnActiveProfileChanged(); // trocado pela bandeja
+        ApplyControlStatus();
+        if (ApplyStages.Count > 0) RefreshApplyStages();
+        var slow = DateTime.UtcNow - _lastSlowRefresh > TimeSpan.FromSeconds(1.9);
+        if (slow) _lastSlowRefresh = DateTime.UtcNow;
+        RefreshPage(slow);
+    }
+
+    private void RefreshPage(bool slow)
+    {
+        switch (_page)
         {
-            _lastSlowRefresh = DateTime.UtcNow;
-            RefreshSensors();
-            if (_seenBindingsVersion != _host.BindingsVersion) { _seenBindingsVersion = _host.BindingsVersion; BuildBindings(); }
-            RefreshConnectionsLive();
-            RefreshControlStatus();
-            LightingChanged();
-            if (HistoryLive) RefreshHistory();
+            case Pages.Overview: RefreshOverview(); break;
+            case Pages.Curves: RecomputeDemand(); RefreshGroupCardLive(); break;
+            case Pages.Lighting: if (slow) LightingChanged(); break;
+            case Pages.History: if (HistoryLive) RefreshHistory(onlyIfDue: true); break;
+            case Pages.Sensors: if (slow) RefreshSensors(); break;
+            case Pages.Hardware: if (slow) RefreshConnectionsLive(); break;
         }
+    }
+
+    // ---------- Depois de aplicar: o que já foi confirmado ----------
+    private DateTimeOffset _appliedAt;
+
+    private void RefreshApplyStages()
+    {
+        const string done = "\uE73E", waiting = "\uE823", info = "\uE946";
+        var stages = new List<StageRow> { new(done, "Perfil salvo", Palette.Ok) };
+        var s = Live.Control;
+        if (s is null) stages.Add(new(info, "O serviço não respondeu: a BIOS segue no controle", Palette.Unverified));
+        else if (!s.ControlEnabled && !s.LightingEnabled) stages.Add(new(info, "O controle está desligado: ligue na Visão geral", Palette.Unverified));
+        else
+        {
+            var received = s.LastCycleAt > _appliedAt.AddSeconds(1) && (s.ProfileVersion is int v ? v == _host.Profile.Version : true) && s.ProfileName == _host.Profile.Name;
+            stages.Add(received ? new(done, "Serviço usando o perfil", Palette.Ok) : new(waiting, "Aguardando o serviço", Palette.Dim));
+            var active = s.Channels.Where(c => c.State == ChannelState.Controlled).ToList();
+            if (received && active.Count > 0)
+                stages.Add(active.All(c => c.Rpm > 0) ? new(done, $"{active.Count} conectores girando sob controle", Palette.Ok) : new(waiting, "Conferindo a rotação", Palette.Dim));
+        }
+        if (stages.SequenceEqual(ApplyStages)) return;
+        ApplyStages.Clear();
+        foreach (var x in stages) ApplyStages.Add(x);
     }
 }
 

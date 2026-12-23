@@ -25,6 +25,12 @@ public sealed class PaletteBar : FrameworkElement
     public int Revision { get => (int)GetValue(RevisionProperty); set => SetValue(RevisionProperty, value); }
     public double BarHeight { get => (double)GetValue(BarHeightProperty); set => SetValue(BarHeightProperty, value); }
 
+    public static readonly DependencyProperty RangeLowProperty = Reg(nameof(RangeLow), typeof(double), double.NaN);
+    public static readonly DependencyProperty RangeHighProperty = Reg(nameof(RangeHigh), typeof(double), double.NaN);
+    /// <summary>Com a faixa definida, as marcas mostram °C em vez de posição %.</summary>
+    public double RangeLow { get => (double)GetValue(RangeLowProperty); set => SetValue(RangeLowProperty, value); }
+    public double RangeHigh { get => (double)GetValue(RangeHighProperty); set => SetValue(RangeHighProperty, value); }
+
     private double LabelSpace => string.IsNullOrEmpty(Label) ? (Position is null ? 0 : 4) : 26;
     private double BottomSpace => ShowStops ? 20 : 0;
 
@@ -46,14 +52,14 @@ public sealed class PaletteBar : FrameworkElement
         Brush fill = col.Count > 0 ? new LinearGradientBrush(col, 0) : Brushes.Gray;
         dc.DrawRoundedRectangle(fill, null, bar, BarHeight / 2, BarHeight / 2);
 
-        var dim = new SolidColorBrush(Color.FromRgb(0x8A, 0x94, 0xA6));
+        var dim = new SolidColorBrush(Color.FromRgb(0x9A, 0xA6, 0xB8));
         if (ShowStops)
             foreach (var s in stops)
             {
                 var x = bar.Left + s.Position / 100 * bar.Width;
                 var c = ColorHex.TryParse(s.ColorHex, out var rgb) ? new SolidColorBrush(Color.FromRgb(rgb.R, rgb.G, rgb.B)) : Brushes.White;
                 dc.DrawEllipse(c, new Pen(Brushes.White, 1.5), new Point(x, bar.Top + bar.Height / 2), BarHeight / 2 - 1, BarHeight / 2 - 1);
-                var ft = Text($"{s.Position:0}%", dim, dpi, 10);
+                var ft = Text(RangeHigh > RangeLow ? $"{RangeLow + s.Position / 100 * (RangeHigh - RangeLow):0}°" : $"{s.Position:0}%", dim, dpi, 11);
                 dc.DrawText(ft, new Point(Math.Clamp(x - ft.Width / 2, 0, w - ft.Width), bar.Bottom + 4));
             }
 
@@ -66,9 +72,9 @@ public sealed class PaletteBar : FrameworkElement
                 var ft = Text(Label, new SolidColorBrush(Color.FromRgb(0x0B, 0x10, 0x16)), dpi, 11, true);
                 var bw = ft.Width + 14;
                 var bx = Math.Clamp(x - bw / 2, 0, w - bw);
-                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x07)), null, new Rect(bx, 0, bw, 20), 10, 10);
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(0xE6, 0xEA, 0xF0)), null, new Rect(bx, 0, bw, 20), 10, 10);
                 dc.DrawText(ft, new Point(bx + 7, 10 - ft.Height / 2));
-                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x07)), 1.5), new Point(x, 20), new Point(x, bar.Top - 2));
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(0xE6, 0xEA, 0xF0)), 1.5), new Point(x, 20), new Point(x, bar.Top - 2));
             }
         }
     }

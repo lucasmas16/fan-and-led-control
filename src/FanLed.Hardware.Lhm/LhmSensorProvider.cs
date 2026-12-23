@@ -110,7 +110,7 @@ public sealed class LhmSensorProvider : ISensorProvider
             var samples = new List<SensorSample>(_sensors.Count);
             foreach (var (id, s) in _sensors)
             {
-                if (failed.Contains(s.Hardware.Identifier.ToString()))
+                if (failed.Count > 0 && failed.Contains(s.Hardware.Identifier.ToString()))
                 {
                     samples.Add(new SensorSample(id, null, utcNow, monotonicNow, SensorQuality.ReadError, seq, "Falha ao atualizar o hardware"));
                     continue;

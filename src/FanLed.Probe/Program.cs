@@ -12,8 +12,16 @@ using FanLed.Hardware.Nvidia;
 //      FanLed.Probe --rgb [--out arquivo.json]   (inventário de iluminação, fase 4, também sem escrita)
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-//      FanLed.Probe --luz-teste [--segundos N] [--atraso N]   (ESCREVE: ensaio supervisionado de cor no LampArray)
-//      FanLed.Probe --luz-devolver                           (devolve as luzes ao modo autônomo da placa)
+//      FanLed.Probe --ram                                        (leitura da assinatura Fury; não muda a cor)
+//      FanLed.Probe --ram-teste [--segundos N] [--atraso N]      (ESCREVE: vermelho, verde e azul na RAM)
+//      FanLed.Probe --luz-teste [--segundos N] [--atraso N]      (ESCREVE: ensaio supervisionado de cor no LampArray)
+//      FanLed.Probe --luz-devolver                               (devolve as luzes ao modo autônomo da placa)
+if (args.Contains("--ram-teste"))
+{
+    int Arg(string name, int def) { int k = Array.IndexOf(args, name); return k >= 0 && k + 1 < args.Length ? int.Parse(args[k + 1]) : def; }
+    return RamInventory.Test(Arg("--segundos", 10), Arg("--atraso", 20));
+}
+if (args.Contains("--ram")) return RamInventory.Run();
 if (args.Contains("--luz-devolver")) return LightTest.Restore();
 if (args.Contains("--luz-teste"))
 {

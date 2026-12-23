@@ -1,7 +1,5 @@
 namespace FanLed.Domain;
 
-public enum AggregationMode { Max, WeightedAverage }
-
 public enum ChannelKind { Fan, Pump }
 
 /// <summary>
@@ -22,8 +20,6 @@ public enum LightingMode
     CombinedDemand,
     /// <summary>Cor segue a temperatura de um componente, normalizada entre Low e High.</summary>
     ComponentTemperature,
-    /// <summary>Cor usa a maior margem normalizada entre todos os componentes.</summary>
-    NormalizedMargin,
     Static,
 }
 
@@ -54,8 +50,6 @@ public sealed class GroupPolicy
     public GroupMode Mode { get; set; } = GroupMode.Simulated;
     public int FanCount { get; set; } = 1;
     public List<string> CurveIds { get; set; } = [];
-    public AggregationMode Aggregation { get; set; } = AggregationMode.Max;
-    public Dictionary<string, double> Weights { get; set; } = [];
     /// <summary>Piso do grupo em %. Deve ficar acima do duty mínimo medido na calibração.</summary>
     public double MinDemand { get; set; } = 25;
     public double RiseRatePerSecond { get; set; } = 20;
@@ -70,7 +64,7 @@ public sealed class ColorStop
 {
     public ColorStop() { }
     public ColorStop(double position, string colorHex) { Position = position; ColorHex = colorHex; }
-    /// <summary>Posição de 0 a 100 (demanda % ou margem normalizada × 100).</summary>
+    /// <summary>Posição de 0 a 100 (velocidade em % ou posição na faixa de temperatura).</summary>
     public double Position { get; set; }
     public string ColorHex { get; set; } = "#FFFFFF";
 }
@@ -83,19 +77,6 @@ public enum LightingEffect
     Static,
     Breathing,
     Rainbow,
-    /// <summary>Cada zona escolhe a própria fonte térmica.</summary>
-    PerZone,
-}
-
-/// <summary>Zona candidata de iluminação. Só será habilitada para saída quando o dispositivo for enumerado.</summary>
-public sealed class LightingZone
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Description { get; set; } = "";
-    /// <summary>Fonte da zona no efeito PerZone; null = cor global.</summary>
-    public ThermalRole? SourceRole { get; set; }
-    public bool Enabled { get; set; } = true;
 }
 
 public sealed class LightingSettings
@@ -105,7 +86,6 @@ public sealed class LightingSettings
     /// <summary>Alertas críticos (override/fallback) sobrepõem a estética.</summary>
     public bool CriticalAlertPriority { get; set; } = true;
     public string AlertColorHex { get; set; } = "#FF1744";
-    public List<LightingZone> Zones { get; set; } = [];
     /// <summary>Grupo cuja demanda alimenta a cor (modo CombinedDemand).</summary>
     public string SourceGroupId { get; set; } = "lateral";
     /// <summary>Componente usado no modo ComponentTemperature.</summary>
@@ -116,7 +96,7 @@ public sealed class LightingSettings
     public double TransitionSeconds { get; set; } = 3;
     public string StaticColorHex { get; set; } = "#00BCD4";
     public string NoDataColorHex { get; set; } = "#404040";
-    /// <summary>Faixas Tbaixo/Talto por componente para a margem normalizada.</summary>
+    /// <summary>Faixa de temperatura da paleta por componente.</summary>
     public Dictionary<ThermalRole, TemperatureRange> Ranges { get; set; } = [];
     /// <summary>
     /// Alerta piscante: com a temperatura do componente <see cref="SourceRole"/> neste valor ou acima, a cor

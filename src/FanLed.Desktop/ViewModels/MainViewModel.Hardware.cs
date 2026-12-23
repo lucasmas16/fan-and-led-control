@@ -55,7 +55,7 @@ public sealed class BindingRow : ObservableObject
     public string Live { get => _live; set => Set(ref _live, value); }
     public string Hint => Role switch
     {
-        ThermalRole.Cpu => "Preferir Core (Tctl/Tdie).",
+        ThermalRole.Cpu => "Prefira Core (Tctl/Tdie).",
         ThermalRole.IGpu => "'GPU VR SoC' é o regulador do SoC, não o núcleo da iGPU.",
         ThermalRole.VrmMos => "Correlacione com carga só na CPU antes de confirmar.",
         ThermalRole.Ram1 or ThermalRole.Ram2 => "Os dois módulos aparecem como 'DIMM 1' no SMBIOS: confirme pelo ID.",
@@ -198,7 +198,7 @@ public sealed partial class MainViewModel
     private void SaveBindings()
     {
         _host.UpdateBindings(Bindings.Select(b => new SensorBinding { Role = b.Role, SensorId = b.SensorId, Verified = b.Verified }));
-        MessageBox.Show("Vínculos salvos. Sensores não confirmados aparecem em âmbar no widget.", "Sensores", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show("Sensores salvos. Os que ainda não foram confirmados aparecem em âmbar.", "Sensores", MessageBoxButton.OK, MessageBoxImage.Information);
         RefreshOverview();
     }
 
@@ -223,7 +223,7 @@ public sealed partial class MainViewModel
                 copy.TachSensorId = _host.Settings.Bindings.FirstOrDefault(b => b.Role == ThermalRole.Pump)?.SensorId;
                 if (copy.TachSensorId is not null) { copy.State = MappingState.Declared; copy.Connector = "CPU_OPT"; }
             }
-            var options = new List<SensorOption> { new(null, "— sem tach —") };
+            var options = new List<SensorOption> { new(null, "— sem leitura de rotação —") };
             options.AddRange(fans.Select(d => new SensorOption(d.SensorId, d.DisplayName)));
             // Tach gravado mas não enumerado agora (ex.: app sem elevação não vê o Super I/O): mantém a opção,
             // senão a lista vazia apagaria o vínculo ao salvar.
@@ -259,7 +259,7 @@ public sealed partial class MainViewModel
         {
             var values = c.C.Tachs().Select(id => _host.Registry.Latest(id)?.Value).ToList();
             var ok = values.OfType<double>().ToList();
-            c.RpmText = values.Count == 0 ? "sem tach" : ok.Count == 0 ? "sem valor"
+            c.RpmText = values.Count == 0 ? "não informado" : ok.Count == 0 ? "sem valor"
                 : values.Count == 1 ? $"{ok[0]:N0} RPM" : $"≈{ok.Average():N0} RPM · {ok.Count}/{values.Count}";
         }
 
@@ -286,11 +286,11 @@ public sealed partial class MainViewModel
     {
         _host.Settings.Connections = Connections.Select(c => c.C).ToList();
         _host.SaveSettings();
-        _host.History?.Event("mapeamento", "Conexões físicas atualizadas (documentação; sem escrita em hardware)");
+        _host.History?.Event("mapeamento", "Conexões físicas atualizadas");
         BuildConnections();
         RefreshGroupCardTexts();
         RefreshOverview();
-        MessageBox.Show("Conexões salvas. O RPM dos grupos passa a aparecer no widget e na visão geral.", "Hardware e conexões",
+        MessageBox.Show("Conexões salvas. A rotação dos grupos aparece no widget e na Visão geral.", "Hardware e conexões",
             MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -302,7 +302,7 @@ public sealed partial class MainViewModel
         foreach (var g in Live.Groups)
         {
             brushes[g.Id] = g.IsPump ? Palette.Accent : g.BarBrush;
-            labels[g.Id] = g.IsPump ? $"Bomba\n{Live.Pump.ValueText} RPM" : $"{g.Name.Split(' ')[0]} {g.OutputText}\n{g.RpmText}";
+            labels[g.Id] = g.IsPump ? $"Bomba\n{Live.Pump.ValueText} RPM" : $"{g.Name.Split(' ')[0]} {g.OutputText}\n{g.RpmText.Replace(" (média)", "")}";
         }
         foreach (var r in Live.Rows)
         {
@@ -312,14 +312,18 @@ public sealed partial class MainViewModel
         var ram = Live.Rows.Where(r => r.Role is ThermalRole.Ram1 or ThermalRole.Ram2 && r.Current is not null).Select(r => r.Current!.Value).DefaultIfEmpty().Max();
         brushes["memorias"] = Palette.ForRole(ThermalRole.Ram1);
         labels["memorias"] = ram > 0 ? $"RAM {ram:0.0} °C" : "RAM —";
-        CaseBrushes = brushes;
-        CaseLabels = labels;
+        if (!Same(brushes, _caseBrushes)) CaseBrushes = brushes;
+        if (!Same(labels, _caseLabels)) CaseLabels = labels;
 
         var confirmed = _host.Settings.Bindings.Count(b => b.SensorId is not null && b.Verified);
         var mapped = _host.Settings.Connections.Count(c => c.State != MappingState.Unmapped);
         var groups = _host.Profile.Groups.Count;
         SetupPending = confirmed < 7 || mapped < groups;
-        SetupText = $"Configuração inicial: {confirmed} de 7 vínculos de sensor confirmados · {mapped} de {groups} conexões físicas mapeadas. " +
-                    "Conexões desconhecidas ficam em somente leitura; o app nunca identifica fans enviando comandos.";
+        SetupText = $"Falta terminar a configuração: {confirmed} de 7 sensores confirmados e {mapped} de {groups} conexões informadas.";
     }
+
+    /// <summary>Evita redesenhar o gabinete quando nada mudou.</summary>
+    private static bool Same<T>(Dictionary<string, T> a, IReadOnlyDictionary<string, T> b) where T : class =>
+        a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) &&
+            (Equals(v, kv.Value) || (v is SolidColorBrush x && kv.Value is SolidColorBrush y && x.Color == y.Color)));
 }

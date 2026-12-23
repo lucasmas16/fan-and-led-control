@@ -86,9 +86,29 @@ public static class Json
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter() },
+        Converters =
+        {
+            // Modos retirados na 1.6.0: perfis antigos ou importados continuam abrindo, no modo equivalente.
+            new RetiredEnumConverter<LightingEffect>("PerZone", LightingEffect.Thermal),
+            new RetiredEnumConverter<LightingMode>("NormalizedMargin", LightingMode.ComponentTemperature),
+            new JsonStringEnumConverter(),
+        },
         PropertyNameCaseInsensitive = true,
     };
+
+    /// <summary>Lê um valor que não existe mais como o substituto; qualquer outro nome desconhecido continua sendo erro.</summary>
+    private sealed class RetiredEnumConverter<T>(string retired, T replacement) : JsonConverter<T> where T : struct, Enum
+    {
+        public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            var name = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+            if (string.Equals(name, retired, StringComparison.OrdinalIgnoreCase)) return replacement;
+            return name is not null && !char.IsAsciiDigit(name.FirstOrDefault()) && Enum.TryParse<T>(name, ignoreCase: true, out var v)
+                ? v : throw new JsonException($"Valor inválido para {typeof(T).Name}: {name ?? reader.TokenType.ToString()}");
+        }
+
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+    }
 
     /// <summary>Grava em arquivo temporário, sincroniza e substitui atomicamente; mantém .bak.</summary>
     public static void WriteAtomic<T>(string path, T value)
@@ -113,10 +133,20 @@ public static class Json
         }
     }
 
+    /// <summary>
+    /// Lê sem travar quem grava (app e serviço usam os mesmos arquivos). Se pegar o arquivo no meio de uma troca, tenta de novo.
+    /// </summary>
     public static T? Read<T>(string path)
     {
-        using var fs = File.OpenRead(path);
-        return JsonSerializer.Deserialize<T>(fs, Options);
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return JsonSerializer.Deserialize<T>(fs, Options);
+            }
+            catch (IOException) when (attempt < 5) { Thread.Sleep(20 * attempt); }
+        }
     }
 }
 
@@ -180,6 +210,9 @@ public sealed class ProfileStore
         try { return File.Exists(file) ? Json.Read<Profile>(file) : null; }
         catch (JsonException) { return null; }
     }
+
+    // O Id vira nome de arquivo: um perfil importado não pode apontar para fora da pasta de perfis.
+    private static bool IsSafeId(string id) => id.Length is > 0 and <= 80 && id.All(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_');
 
     /// <summary>Salva e retorna o perfil com a versão incrementada.</summary>
     public Profile Save(Profile profile, int expectedVersion)
@@ -256,6 +289,7 @@ public sealed class ProfileStore
         var p = Json.Read<Profile>(path) ?? throw new InvalidDataException("Arquivo de perfil vazio");
         var v = ProfileValidator.Validate(p);
         if (!v.IsValid) throw new InvalidDataException("Perfil importado inválido:" + Environment.NewLine + v);
+        if (!IsSafeId(p.Id)) p.Id = Slug(p.Id.Length > 0 ? p.Id : p.Name);
         return p;
     }
 }

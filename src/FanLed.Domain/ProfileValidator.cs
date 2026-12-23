@@ -46,14 +46,6 @@ public static class ProfileValidator
             if (g.FallHoldSeconds < 0) r.Errors.Add(prefix + "espera para reduzir não pode ser negativa");
             if (g.FanCount < 1) r.Errors.Add(prefix + "quantidade de fans deve ser ≥ 1");
 
-            if (g.Aggregation == AggregationMode.WeightedAverage)
-            {
-                r.Warnings.Add(prefix + "média ponderada pode reduzir a resposta a um componente isolado quente");
-                foreach (var id in g.CurveIds)
-                    if (!g.Weights.TryGetValue(id, out var w) || w <= 0)
-                        r.Errors.Add(prefix + $"peso ausente ou ≤ 0 para curva '{id}'");
-            }
-
             if (g.Kind == ChannelKind.Pump)
             {
                 // Bomba é bomba: sem Fan Stop e sem mínimo que permita parar (plano, seção 4).

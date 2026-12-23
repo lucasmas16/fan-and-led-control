@@ -27,7 +27,7 @@ dotnet publish (Join-Path $root "src\FanLed.Service\FanLed.Service.csproj") -c R
   --self-contained:$($SelfContained.IsPresent.ToString().ToLower()) -p:DebugType=none -o (Join-Path $out "servico") --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish do serviço falhou." }
 
-Copy-Item (Join-Path $root "README.md") $out
+Copy-Item (Join-Path $root "README.md"), (Join-Path $root "LICENSE"), (Join-Path $root "TERCEIROS.md") $out
 Copy-Item (Join-Path $PSScriptRoot "instalar.ps1"), (Join-Path $PSScriptRoot "desinstalar.ps1"), (Join-Path $PSScriptRoot "servico.ps1") $out
 
 $zip = "$out.zip"

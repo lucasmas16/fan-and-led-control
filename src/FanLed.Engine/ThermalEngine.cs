@@ -144,7 +144,6 @@ public sealed class ThermalEngine
         bool criticalMissing = false, criticalTemp = false;
         string? dominant = null;
         double? best = null;
-        double weightedSum = 0, weightTotal = 0;
 
         foreach (var id in group.CurveIds)
         {
@@ -158,23 +157,15 @@ public sealed class ThermalEngine
             if (ev.CriticalTriggered)
             {
                 criticalTemp = true;
-                limits.Add($"temperatura crítica em '{ev.Name}' ({ev.RawInput:0.#} °C) → {group.FallbackDemand:0}% imediato");
+                limits.Add($"temperatura crítica em '{ev.Name}' ({ev.RawInput:0.#} °C) → no mínimo {group.FallbackDemand:0}%, sem rampa");
             }
             if (ev.Demand is double d)
             {
                 if (best is null || d > best) { best = d; dominant = id; }
-                var w = group.Aggregation == AggregationMode.WeightedAverage ? group.Weights.GetValueOrDefault(id, 1) : 1;
-                weightedSum += w * d;
-                weightTotal += w;
             }
         }
 
-        double? aggregated = group.Aggregation switch
-        {
-            _ when best is null => null,
-            AggregationMode.WeightedAverage => weightedSum / weightTotal,
-            _ => best,
-        };
+        double? aggregated = best; // vale quem pedir mais: uma peça quente nunca é diluída pelas frias
 
         double desired = aggregated ?? group.FallbackDemand;
         if (aggregated is null && !criticalMissing)
@@ -190,7 +181,8 @@ public sealed class ThermalEngine
         double output;
         if (criticalTemp)
         {
-            output = group.FallbackDemand;
+            // A curva pode já pedir mais que o fallback: na condição crítica a ventilação nunca diminui.
+            output = Math.Max(desired, group.FallbackDemand);
             limiter.Force(output, now);
         }
         else

@@ -13,7 +13,10 @@ public partial class MainWindow : Window
         Vm = vm;
         DataContext = vm;
         vm.NavigateRequested += SelectTab;
-        Closed += (_, _) => { vm.NavigateRequested -= SelectTab; vm.SetLightingVisible(false); };
+        StateChanged += (_, _) => ReportPage();
+        Closing += (_, e) => e.Cancel = Application.Current is App { Quitting: false } && !vm.ConfirmDiscard();
+        Closed += (_, _) => { vm.NavigateRequested -= SelectTab; vm.SetPage(-1); };
+        ReportPage();
     }
 
     public MainViewModel Vm { get; }
@@ -26,8 +29,11 @@ public partial class MainWindow : Window
     private void OnTabChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, Tabs)) return;
-        Vm.SetLightingVisible(Tabs.SelectedIndex == Pages.Lighting);
+        ReportPage();
     }
+
+    // Minimizada, a janela não precisa recalcular nada.
+    private void ReportPage() => Vm?.SetPage(WindowState == WindowState.Minimized ? -1 : Tabs.SelectedIndex);
 
     private void OnCurveEdited(object? sender, EventArgs e) => Vm.DraftEdited();
 

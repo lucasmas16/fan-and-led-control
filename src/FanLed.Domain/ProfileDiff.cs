@@ -38,7 +38,6 @@ public static class ProfileDiff
             if (ga.Mode != gb.Mode) d.Add(p + $"modo {ga.Mode} → {gb.Mode}");
             if (!ga.CurveIds.OrderBy(x => x).SequenceEqual(gb.CurveIds.OrderBy(x => x)))
                 d.Add(p + $"curvas {string.Join(", ", ga.CurveIds)} → {string.Join(", ", gb.CurveIds)}");
-            if (ga.Aggregation != gb.Aggregation) d.Add(p + $"combinação {ga.Aggregation} → {gb.Aggregation}");
             Num(d, p + "piso", ga.MinDemand, gb.MinDemand, "%");
             Num(d, p + "subida", ga.RiseRatePerSecond, gb.RiseRatePerSecond, "p.p./s");
             Num(d, p + "descida", ga.FallRatePerSecond, gb.FallRatePerSecond, "p.p./s");

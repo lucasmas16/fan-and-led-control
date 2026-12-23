@@ -17,7 +17,7 @@ public sealed class ManagedProfile(Profile p, bool active)
     public Profile Profile { get; } = p;
     public string Name { get; } = p.Name;
     public string Description { get; } = p.Description;
-    public string Meta { get; } = $"v{p.Version} · {p.Curves.Count} curvas · {p.Groups.Count} grupos";
+    public string Meta { get; } = $"versão {p.Version} · {p.Curves.Count} curvas · {p.Groups.Count} grupos";
     public bool Active { get; } = active;
 }
 
@@ -76,7 +76,7 @@ public sealed partial class MainViewModel
     // ---------- Configurações ----------
     public LiveViewModel Widget => Live;
     public IReadOnlyList<Option<WidgetLayout>> LayoutOptions { get; } =
-        [new(WidgetLayout.Expanded, "Expandido (linhas, gráfico, grupos)"), new(WidgetLayout.Vertical, "Compacto vertical"), new(WidgetLayout.Horizontal, "Compacto horizontal")];
+        [new(WidgetLayout.Expanded, "Completo (linhas, gráfico e grupos)"), new(WidgetLayout.Vertical, "Compacto vertical"), new(WidgetLayout.Horizontal, "Compacto horizontal")];
     public bool StartWithWindows
     {
         get => MachineInfo.StartWithWindows;
@@ -84,55 +84,10 @@ public sealed partial class MainViewModel
         {
             try
             {
-                if (value && StartElevated)
-                    MessageBox.Show("A tarefa elevada já inicia o app no logon; a entrada comum criaria uma segunda tentativa sem elevação.", "Inicialização");
-                else MachineInfo.StartWithWindows = value;
+                MachineInfo.StartWithWindows = value;
             }
             catch (Exception ex) { MessageBox.Show(ex.Message, "Inicialização", MessageBoxButton.OK, MessageBoxImage.Warning); }
             OnPropertyChanged();
-        }
-    }
-    private bool? _startElevated;
-    /// <summary>Tarefa agendada elevada no logon (lê CPU/placa/RAM sem prompt do UAC). Gerenciar exige app elevado.</summary>
-    public bool StartElevated
-    {
-        get => _startElevated ??= ElevatedStartup.IsInstalled();
-        set
-        {
-            try
-            {
-                if (!_host.Elevated)
-                {
-                    MessageBox.Show("Criar ou remover a tarefa elevada exige o app elevado. Use 'Reiniciar como administrador' e tente de novo.",
-                        "Inicialização elevada", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                else if (value)
-                {
-                    var msg = ElevatedStartup.Install(Environment.ProcessPath!);
-                    if (MachineInfo.StartWithWindows) MachineInfo.StartWithWindows = false; // evita duas instâncias no logon
-                    MessageBox.Show(msg + Environment.NewLine + Environment.NewLine + "A entrada comum de inicialização (sem elevação) foi desativada.", "Inicialização elevada");
-                }
-                else ElevatedStartup.Remove();
-            }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "Inicialização elevada", MessageBoxButton.OK, MessageBoxImage.Warning); }
-            _startElevated = ElevatedStartup.IsInstalled();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(StartWithWindows));
-            OnPropertyChanged(nameof(StartElevatedText));
-        }
-    }
-    public bool CanManageElevatedStartup => _host.Elevated;
-    public string StartElevatedText
-    {
-        get
-        {
-            var path = StartElevated ? ElevatedStartup.RegisteredPath() : null;
-            if (path is null)
-                return _host.Elevated
-                    ? "Cria a tarefa \"" + ElevatedStartup.TaskName + "\" no Agendador: inicia elevado no logon, sem prompt do UAC. Recomendado para leitura completa."
-                    : "Para criar a tarefa elevada, reinicie o app como administrador. A opção acima (sem elevação) não lê CPU, placa e RAM.";
-            var same = string.Equals(Path.GetFullPath(path), Path.GetFullPath(Environment.ProcessPath!), StringComparison.OrdinalIgnoreCase);
-            return same ? $"Tarefa ativa: {path}" : $"Tarefa ativa aponta para outro executável: {path}. Ligue de novo para apontar para este.";
         }
     }
     public bool WidgetOnStart
@@ -155,20 +110,20 @@ public sealed partial class MainViewModel
         get => (int)(_host.Settings.HistoryMaxBytes / (1024 * 1024));
         set { _host.Settings.HistoryMaxBytes = Math.Clamp(value, 50, 20_000) * 1024L * 1024; _host.SaveSettings(); OnPropertyChanged(); OnPropertyChanged(nameof(RestartNote)); }
     }
-    public string RestartNote => "Mudanças de histórico valem na próxima inicialização do app.";
+    public string RestartNote => "Mudanças aqui valem na próxima vez que o app abrir.";
     public string HistorySizeText => _host.History is { } h
-        ? $"Uso atual: {h.SizeBytes / 1048576.0:0.0} MB de {HistoryMaxMb} MB · ~{20 * 86400 / 1e6:0.#} mi amostras/dia com 20 sensores a 1 Hz · descartes da fila: {h.Dropped}"
+        ? $"Ocupando {h.SizeBytes / 1048576.0:0.0} MB de até {HistoryMaxMb} MB." + (h.Dropped > 0 ? $" {h.Dropped} registros não couberam na fila." : "")
         : "Histórico desativado.";
     public string HotkeyText => "Ctrl + Alt + Shift + F alterna \"cliques atravessam\" no widget (também pelo menu da bandeja).";
-    public string VersionText => $"Fan & LED Control {typeof(App).Assembly.GetName().Version?.ToString(3)} · .NET {Environment.Version} · sem conexões externas; atualização manual.";
+    public string VersionText => $"Fan & LED Control {typeof(App).Assembly.GetName().Version?.ToString(3)} · .NET {Environment.Version} · não usa a internet";
     public ICommand ClearHistoryCommand { get; private set; } = null!;
     public ICommand OpenLogsCommand { get; private set; } = null!;
     public ICommand ExportDiagnosticsCommand { get; private set; } = null!;
 
     private void InitManagement()
     {
-        ActivateManagedCommand = new RelayCommand(() => { if (_managed is null) return; _host.ApplyProfile(_managed.Profile); RefreshManagedProfiles(); }, _ => _managed is not null);
-        EditManagedCommand = new RelayCommand(() => { if (_managed is null) return; LoadDraft(_managed.Profile); NavigateRequested?.Invoke(Pages.Curves); }, _ => _managed is not null);
+        ActivateManagedCommand = new RelayCommand(() => { if (_managed is not null) Activate(_managed.Profile.Id); }, _ => _managed is not null);
+        EditManagedCommand = new RelayCommand(() => { if (_managed is null) return; if (_managed.Profile.Id != _draft?.Id) { if (!ConfirmDiscard()) return; LoadDraft(_managed.Profile); } NavigateRequested?.Invoke(Pages.Curves); }, _ => _managed is not null);
         DuplicateManagedCommand = new RelayCommand(DuplicateManaged, _ => _managed is not null);
         RenameManagedCommand = new RelayCommand(RenameManaged, _ => _managed is not null);
         DeleteManagedCommand = new RelayCommand(DeleteManaged, _ => _managed is not null && ManagedProfiles.Count > 1);
@@ -244,6 +199,7 @@ public sealed partial class MainViewModel
     private void RenameManaged()
     {
         if (_managed is null || string.IsNullOrWhiteSpace(RenameText)) return;
+        if (_managed.Profile.Id == _draft?.Id && !ConfirmDiscard()) return;
         var p = ProfileStore.Clone(_managed.Profile);
         p.Name = RenameText.Trim();
         p.Description = DescriptionText.Trim();
@@ -273,6 +229,7 @@ public sealed partial class MainViewModel
         if (_managed is null) return;
         var prev = _host.Profiles.LoadPrevious(_managed.Profile.Id);
         if (prev is null) { MessageBox.Show("Não há versão anterior gravada para este perfil.", "Reverter"); return; }
+        if (_managed.Profile.Id == _draft?.Id && !ConfirmDiscard()) return;
         var diff = ProfileDiff.Compare(_managed.Profile, prev);
         if (MessageBox.Show($"Reverter '{_managed.Name}' para o conteúdo da v{prev.Version}?\n\n{string.Join("\n", diff.Take(12))}", "Reverter perfil",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;

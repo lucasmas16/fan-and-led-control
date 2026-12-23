@@ -5,8 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Company>Fan &amp; LED Control</Company>
     <Product>Fan &amp; LED Control</Product>
-    <Version>1.4.2</Version>
+    <Version>1.6.0</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- Não grava nos binários o caminho da pasta de quem compilou. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
     <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
   </PropertyGroup>
 </Project>

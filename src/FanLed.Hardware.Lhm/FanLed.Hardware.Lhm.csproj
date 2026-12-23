@@ -2,10 +2,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FanLed.Contracts\FanLed.Contracts.csproj" />
+    <ProjectReference Include="..\FanLed.Lighting\FanLed.Lighting.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="RAMSPDToolkit-NDD" Version="1.4.2" />
   </ItemGroup>
 
   <PropertyGroup>

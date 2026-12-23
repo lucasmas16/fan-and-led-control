@@ -3,13 +3,32 @@
 Monitoramento térmico, curvas por componente (máximo das demandas) e iluminação térmica para a máquina
 Ryzen 5 9600X · X870E AORUS MASTER · RTX 5070 Ti · NZXT H9 Elite · MSI A15 360 · hub MSI EZ120.
 
-Implementação do plano em [`planejamento-2026-12-04/plano.html`](planejamento-2026-12-04/plano.html)
-(C# + .NET 10 LTS + WPF). **Versão 1.1.0**: uso diário dos marcos M1 e M2 (somente leitura no app) e primeira entrega da fase 3 (serviço de controle, desligado por padrão), dos marcos **M1 (observador confiável)**
-e **M2 (laboratório de curvas)**, empacotada com instalador por usuário (parte do REL-001).
+**Versão 1.6.0.** App em C# + .NET 10 + WPF e um serviço do Windows que controla ventoinhas e luzes, mesmo com o app
+fechado. O plano original está em [`planejamento-2026-12-04/plano.html`](planejamento-2026-12-04/plano.html).
 
-> **Segurança:** esta versão **não escreve em hardware**. Nenhum comando é enviado a ventoinhas, bomba ou LEDs.
-> Os grupos ficam em modo *Simulated* (calcula e mostra o que seria aplicado) ou *MonitorOnly* (bomba).
-> O controle real só será habilitado canal a canal depois da qualificação física (fase 3 do plano).
+> **Segurança:** o app não escreve em hardware. Só o serviço escreve, e apenas nos conectores aprovados em ensaio e
+> marcados em `control.json`. A bomba (CPU_OPT) fica sempre com a BIOS. Parar o serviço, falhar ou suspender devolve
+> tudo ao modo da BIOS.
+
+### Novidades da 1.6.0
+
+Versão mais enxuta. Saíram: luz "Por componente" (a placa aceita uma cor só para o gabinete), luz por "quem estiver mais
+perto do limite", combinação de curvas por média, simulador de temperaturas, aviso da controladora EZ120 e a abertura do
+app como administrador. Perfis antigos que usavam um desses modos abrem no modo equivalente. A combinação de curvas é
+sempre pela maior demanda.
+
+- **Abertura junto com o Windows:** o app espera o serviço ficar pronto ("Conectando ao serviço…") em vez de mostrar um
+  aviso falso pedindo administrador. Esse aviso só aparece se o serviço não responder em 45 s ou não estiver instalado.
+- **Pacote:** inclui as licenças dos componentes de terceiros ([TERCEIROS.md](TERCEIROS.md)).
+
+### Novidades da 1.5.0
+
+- **Histórico:** grava só o que mudou. O mesmo período caiu de 382 MB para 7,5 MB, sem perder leituras. O arquivo antigo
+  é convertido na primeira abertura; versões anteriores do app não leem o formato novo.
+- **Interface refeita:** barra superior com estado do controle, perfil e luzes; Ventoinhas e Iluminação com edição direta
+  e uma barra única Desfazer/Aplicar; Sensores e Conexões separados em "Avançado"; aviso antes de perder edições.
+- **Valores reais:** as telas mostram a velocidade aplicada pelo serviço, não só a calculada.
+- **Consumo:** só a página aberta é recalculada; minimizado, o painel não recalcula nada.
 
 ## Instalar a versão funcional
 
@@ -23,15 +42,13 @@ Instalar para o usuário atual (sem administrador): copia para `%LOCALAPPDATA%\P
 cria o atalho **Menu Iniciar → Fan & LED Control** e guarda a versão anterior para rollback.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\dist\FanLedControl-1.1.0-win-x64\instalar.ps1
+powershell -ExecutionPolicy Bypass -File .\dist\FanLedControl-1.6.0-win-x64\instalar.ps1
 ```
 
 - Voltar para a versão anterior: `instalar.ps1 -Reverter`. Remover: `desinstalar.ps1` (dados só com `-RemoverDados`).
 - O pacote padrão exige o .NET 10 Desktop Runtime; `publicar.ps1 -SelfContained` inclui o runtime.
-- Para leitura completa no dia a dia: abra o app, use **Reiniciar como administrador** e ligue
-  **Configurações → Iniciar com o Windows elevado**. Isso cria a tarefa agendada `FanLedControl (elevado)`
-  (logon do usuário, privilégios mais altos, sem limite de tempo), que abre o app elevado sem prompt do UAC.
-  A chave Run comum não serve para isso: o Windows não eleva programas iniciados por ela.
+- Leitura completa sem administrador: instale o serviço (`servico.ps1 -Instalar`). O app abre com o Windows por
+  **Configurações → Abrir o app com o Windows**. A tarefa `FanLedControl (elevado)`, usada até a 1.5.0, é removida.
 - Suspensão/retorno: o ciclo pausa na suspensão; no retorno as amostras antigas são descartadas, os provedores
   são reabertos e filtros/rampas recomeçam (§19, "sem reutilização de amostras antigas"). Um provedor que já
   funcionou e fica indisponível por mais de 60 s também é reaberto.
@@ -74,7 +91,7 @@ Dados do usuário: `%LOCALAPPDATA%\FanLedControl\` (`profiles/*.json`, `settings
 | Área (plano) | Estado |
 |---|---|
 | Curvas por sensor, interpolação linear, validação (§8) | ✅ `FanLed.Domain/Curves.cs` |
-| Combinação pela **maior demanda**, dominante, média ponderada opcional (§8) | ✅ `ThermalEngine` |
+| Combinação pela **maior demanda**, dominante (§8) | ✅ `ThermalEngine` |
 | Filtro exponencial α = 1 − e^(−Δt/τ), histerese direcional, rampas assimétricas com espera (§8) | ✅ `Filters.cs` |
 | Override crítico com leitura bruta (CPU 90 °C), fallback por sensor crítico ausente (§17) | ✅ |
 | Políticas dos 5 grupos (radiador, base, lateral, traseira, bomba monitor-only) (§9) | ✅ `DefaultProfiles.cs` |
@@ -85,17 +102,17 @@ Dados do usuário: `%LOCALAPPDATA%\FanLedControl\` (`profiles/*.json`, `settings
 | Widget (§11, maquete 01): variantes expandida (linhas com sparkline, demanda, gráfico de 10 min, grupos, bomba, chips, paleta), compacta vertical e compacta horizontal; escala 100–250 %, opacidade, modo sem transparência, fixar no topo, Ctrl+Alt+Shift+F alterna "cliques atravessam" | ✅ |
 | Bandeja com a temperatura da CPU desenhada no ícone, atalhos para histórico e configurações | ✅ |
 | Painel (§12) com navegação lateral em 8 páginas: Visão geral (mapa do H9 Elite, aviso de configuração inicial), Curvas e ventoinhas (maquete 02: faixa de temperaturas, combinar curvas, cartões dos grupos, Simular → Validar → Aplicar com prévia das diferenças e estágios), Iluminação, Histórico, Sensores, Hardware e conexões, Perfis, Configurações | ✅ |
-| Iluminação (§10, maquete 03): modo/fonte, prévia do gabinete, barra da paleta com marcador, predefinições Temperatura/Cor fixa/Respiração/Arco-íris/Por componente, zonas "a validar", cartão EZ120, alerta térmico prioritário, estado sem dados | ✅ cálculo e prévia virtual |
+| Iluminação (§10, maquete 03): modo/fonte, prévia do gabinete, barra da paleta com marcador, predefinições Temperatura/Cor fixa/Respiração/Arco-íris, alerta térmico prioritário, estado sem dados | ✅ cálculo e prévia virtual |
 | Histórico (§19): gráficos alinhados no tempo (temperaturas, demanda, RPM) com marcadores de eventos, resumo do período, CSV com contexto, replay do histórico no fluxo Simular | ✅ |
 | Hardware e conexões (§18): ficha física por grupo (controlador, header, sinal, tach, splitter, estado) e tabela dos headers lidos no Super I/O — documentação, sem comandos | ✅ |
 | Grupos com vários headers (média dos tachs), preservação de vínculos sem elevação | ✅ 0.3.2 |
-| Uso diário: inicialização elevada por tarefa agendada, recuperação após suspensão, provedor reaberto após falha, pacote Release com instalar/reverter/desinstalar | ✅ 0.3.0 |
+| Uso diário: abertura com o Windows, recuperação após suspensão, provedor reaberto após falha, pacote Release com instalar/reverter/desinstalar | ✅ 0.3.0 |
 | Perfis: duplicar, renomear, excluir (cópia `.deleted`), comparar com versão anterior/outro perfil/padrão, reverter, restaurar padrões | ✅ |
 | Perfis JSON com gravação atômica, `.bak` e versão compare-and-swap (§15) | ✅ |
 | Histórico SQLite WAL, fila limitada, retenção 24 h, teto 1 GB, eventos (§19) | ✅ |
 | Relatório de capacidade sem escrita (fase 0) | ✅ `FanLed.Probe` |
 | Mapa candidato X870 AORUS (IT8696E/IT87952E) com nomes de header, bomba pela faixa de RPM do A15 | ✅ `BoardMaps.cs` |
-| Testes: exemplos numéricos da §8, falhas de sensor, rampas, histerese, armazenamento, mapa da máquina | ✅ 89 testes |
+| Testes: exemplos numéricos da §8, falhas de sensor, rampas, histerese, armazenamento, mapa da máquina, conversão do histórico, perfis antigos | ✅ 164 testes |
 
 ## Achados na máquina real (probe de 04/12/2026)
 
@@ -433,6 +450,13 @@ Desde a 0.3.2, vínculos de sensores e tachs gravados são preservados mesmo qua
      combinada") e os campos da faixa em °C sumiram — eles só existem no modo "Temperatura de um componente" e a
      iluminação é por perfil. A aba Iluminação agora explica isso quando a faixa está escondida e ganhou "Copiar esta
      iluminação para os outros perfis" (com confirmação; curvas e grupos não mudam).
+   - **Versão 1.4.3 (app e serviço): a RAM acompanha a cor do gabinete.** Os dois pentes Kingston Fury Beast DDR5
+     (KF560C30, SMBus 0x61 e 0x63) recebem a mesma cor térmica do LampArray. O controlador só aplica o efeito quando
+     a transação abre nos dois, grava o mesmo registrador nos dois e fecha os dois; o índice dos dois fica 0. Ensaio
+     das 21:29 de 17/12/2026 (horário de Brasília): os dois foram juntos de vermelho a verde e azul e os registradores
+     lidos de volta bateram (modo estático, índice 0, 255,0,0). Se a RAM não responder, o gabinete continua. Parar o
+     serviço, desligar a opção, suspender ou falhar devolve o efeito que a RAM tinha ao assumir o controle. Arco-íris
+     e respiração continuam com o efeito da placa. 6 testes do protocolo.
 4. Agregados de histórico de 5 s/1 min, exportação de sessão, perfil por aplicativo, instalador assinado (MSIX) e soak test de 24–72 h com ciclos de suspensão (§20).
 
 ## Estrutura
@@ -461,4 +485,4 @@ planejamento-2026-12-04/   investigação, plano, imagens e evidências (sessão
 
 Este repositório está sob a licença MIT. Veja [LICENSE](LICENSE). Copyright (c) 2026 Lucas Santos.
 
-O LibreHardwareMonitor, usado em `FanLed.Hardware.Lhm`, continua sob MPL-2.0. Os trechos em `planejamento-2026-12-04/referencias/` são cópias de referência e mantêm a licença original de cada um.
+O LibreHardwareMonitor, usado em `FanLed.Hardware.Lhm`, continua sob MPL-2.0. Os componentes incluídos no pacote estão em [TERCEIROS.md](TERCEIROS.md). Os trechos em `planejamento-2026-12-04/referencias/` são cópias de referência e mantêm a licença original de cada um.

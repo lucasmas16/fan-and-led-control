@@ -34,7 +34,7 @@ public sealed class CaseSchematic : FrameworkElement
     private static readonly Brush Blade = Frozen(Color.FromRgb(0x2E, 0x35, 0x40));
     private static readonly Brush LabelBg = Frozen(Color.FromArgb(0xD8, 0x0F, 0x13, 0x18));
     private static readonly Brush TextBrush = Frozen(Color.FromRgb(0xE6, 0xEA, 0xF0));
-    private static readonly Brush DimBrush = Frozen(Color.FromRgb(0x8A, 0x94, 0xA6));
+    private static readonly Brush DimBrush = Frozen(Color.FromRgb(0x9A, 0xA6, 0xB8));
     private static readonly Brush Flow = Frozen(Color.FromArgb(0x90, 0x8A, 0x94, 0xA6));
 
     protected override Size MeasureOverride(Size available)
@@ -128,11 +128,11 @@ public sealed class CaseSchematic : FrameworkElement
             Label(dc, labels, "base", new Point(320, 276), dpi, false);
             Label(dc, labels, "lateral", new Point(366, 252), dpi, true);
             Label(dc, labels, "traseira", new Point(14, 134), dpi, false);
-            Label(dc, labels, "bomba", new Point(202, 112), dpi, false);
-            Label(dc, labels, "a15", new Point(202, 112), dpi, false);
-            Label(dc, labels, "memorias", new Point(254, 96), dpi, false);
+            Label(dc, labels, "bomba", new Point(76, 100), dpi, false);
+            Label(dc, labels, "a15", new Point(76, 100), dpi, false);
+            Label(dc, labels, "memorias", new Point(252, 92), dpi, false);
             Label(dc, labels, "gpu", new Point(84, 222), dpi, false);
-            Label(dc, labels, "placa", new Point(70, 178), dpi, false);
+            Label(dc, labels, "placa", new Point(252, 124), dpi, false);
         }
         dc.Pop();
         dc.Pop();

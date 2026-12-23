@@ -15,27 +15,7 @@ public sealed record Option<T>(T Value, string Label)
     public override string ToString() => Label;
 }
 
-/// <summary>Zona candidata de iluminação: fonte (efeito por componente), estado e prévia.</summary>
-public sealed class ZoneRow(MainViewModel owner, LightingZone zone, string iconKey) : ObservableObject
-{
-    private Brush _preview = Palette.Stale;
-    private string _sourceText = "";
-    public LightingZone Zone { get; } = zone;
-    public string Name => Zone.Name;
-    public string Description => Zone.Description;
-    public Geometry? Icon { get; } = Palette.Icon(iconKey);
-    public Brush Preview { get => _preview; set => Set(ref _preview, value); }
-    public string SourceText { get => _sourceText; set => Set(ref _sourceText, value); }
-    public IReadOnlyList<Option<ThermalRole?>> SourceOptions { get; } =
-        [new(null, "Cor global"), .. ThermalRoles.Temperatures.Where(r => r != ThermalRole.Ram2).Select(r => new Option<ThermalRole?>(r, r == ThermalRole.Ram1 ? "RAM (mais quente)" : ThermalRoles.DisplayName(r)))];
-    public ThermalRole? Source
-    {
-        get => Zone.SourceRole is ThermalRole.Ram2 ? ThermalRole.Ram1 : Zone.SourceRole;
-        set { if (Zone.SourceRole != value) { Zone.SourceRole = value; OnPropertyChanged(); owner.DraftEdited(); } }
-    }
-}
-
-/// <summary>Página Iluminação (plano, seção 10): modo, fonte, predefinições, zonas e prévia virtual.</summary>
+/// <summary>Página Iluminação (plano, seção 10): modo, fonte, predefinições e prévia virtual.</summary>
 public sealed partial class MainViewModel
 {
     private Brush _lightPreview = Palette.Stale;
@@ -50,17 +30,16 @@ public sealed partial class MainViewModel
     private bool _sweeping;
     private double _sweepStart;
     private Rgb _globalBase = new(64, 64, 64);
-    private readonly Dictionary<string, Rgb> _zoneBase = [];
+    // Áreas do desenho do gabinete: todas com a mesma cor; no arco-íris, cada uma um pouco adiante no ciclo.
+    private static readonly string[] CaseAreas = ["gabinete", "a15", "memorias", "placa", "gpu"];
     private bool _lightingVisible;
     private bool _previewBlink;
 
     public LightingSettings? Lighting => _draft?.Lighting;
-    public ObservableCollection<ZoneRow> Zones { get; } = [];
     public IReadOnlyList<Option<LightingMode>> LightingModeOptions { get; } =
     [
-        new(LightingMode.CombinedDemand, "Demanda combinada · luz segue a curva"),
+        new(LightingMode.CombinedDemand, "Velocidade das ventoinhas"),
         new(LightingMode.ComponentTemperature, "Temperatura de um componente"),
-        new(LightingMode.NormalizedMargin, "Margem térmica normalizada"),
     ];
     public IReadOnlyList<ThermalRole> TemperatureRoles { get; } = ThermalRoles.Temperatures;
     public IReadOnlyList<Option<double>> TransitionOptions { get; } =
@@ -80,12 +59,11 @@ public sealed partial class MainViewModel
         }
     }
 
-    /// <summary>Fonte conforme o modo: grupo (demanda), componente (temperatura) ou todos (margem).</summary>
+    /// <summary>Fonte conforme o modo: grupo (velocidade) ou componente (temperatura).</summary>
     public IReadOnlyList<Option<string>> SourceOptions => SelectedLightingMode switch
     {
-        LightingMode.CombinedDemand => (_draft?.Groups.Where(g => g.Kind == ChannelKind.Fan) ?? []).Select(g => new Option<string>("g:" + g.Id, $"Maior demanda · {g.Name}")).ToList(),
-        LightingMode.ComponentTemperature => ThermalRoles.Temperatures.Select(r => new Option<string>("r:" + r, ThermalRoles.DisplayName(r))).ToList(),
-        _ => [new Option<string>("all", "Componente mais próximo do limite")],
+        LightingMode.CombinedDemand => (_draft?.Groups.Where(g => g.Kind == ChannelKind.Fan) ?? []).Select(g => new Option<string>("g:" + g.Id, g.Name)).ToList(),
+        _ => ThermalRoles.Temperatures.Select(r => new Option<string>("r:" + r, ThermalRoles.DisplayName(r))).ToList(),
     };
 
     public string? SelectedSource
@@ -93,8 +71,7 @@ public sealed partial class MainViewModel
         get => Lighting is null ? null : SelectedLightingMode switch
         {
             LightingMode.CombinedDemand => "g:" + Lighting.SourceGroupId,
-            LightingMode.ComponentTemperature => "r:" + Lighting.SourceRole,
-            _ => "all",
+            _ => "r:" + Lighting.SourceRole,
         };
         set
         {
@@ -115,13 +92,13 @@ public sealed partial class MainViewModel
             if (Lighting is null || SelectedEffect == value) return;
             Lighting.Effect = value;
             if (Lighting.Mode == LightingMode.Static) Lighting.Mode = LightingMode.CombinedDemand;
-            OnPropertyChanged(); OnPropertyChanged(nameof(UsesStaticColor)); OnPropertyChanged(nameof(UsesThermalSource)); OnPropertyChanged(nameof(IsPerZone));
+            OnPropertyChanged(); OnPropertyChanged(nameof(UsesStaticColor)); OnPropertyChanged(nameof(UsesThermalSource));
+            NotifyRangeAndBlink();
             DraftEdited();
         }
     }
     public bool UsesStaticColor => SelectedEffect is LightingEffect.Static or LightingEffect.Breathing;
     public bool UsesThermalSource => SelectedEffect is LightingEffect.Thermal;
-    public bool IsPerZone => SelectedEffect == LightingEffect.PerZone;
 
     public double Brightness
     {
@@ -154,17 +131,21 @@ public sealed partial class MainViewModel
         set { if (Lighting is null) return; Lighting.CriticalAlertPriority = value; OnPropertyChanged(); DraftEdited(); }
     }
     /// <summary>Faixa de temperatura da paleta (modo "temperatura de um componente"): início = primeira cor, fim = última.</summary>
-    public bool ShowsTemperatureRange => SelectedLightingMode == LightingMode.ComponentTemperature;
+    public bool ShowsTemperatureRange => UsesThermalSource && SelectedLightingMode == LightingMode.ComponentTemperature;
+    /// <summary>Faixa para as marcas da paleta em °C; NaN = marcas em %.</summary>
+    public double PaletteLow => ShowsTemperatureRange ? RangeLow : double.NaN;
+    public double PaletteHigh => ShowsTemperatureRange ? RangeHigh : double.NaN;
+    public bool ShowsPalette => UsesThermalSource;
     public string RangeRoleName => ThermalRoles.DisplayName(Lighting?.SourceRole ?? ThermalRole.Cpu);
     public double RangeLow
     {
         get => CurrentRange()?.Low ?? 0;
-        set { if (EnsureRange() is { } r && value != r.Low) { r.Low = Math.Round(value); OnPropertyChanged(); DraftEdited(); } }
+        set { if (EnsureRange() is { } r && value != r.Low) { r.Low = Math.Round(value); OnPropertyChanged(); OnPropertyChanged(nameof(PaletteLow)); DraftEdited(); } }
     }
     public double RangeHigh
     {
         get => CurrentRange()?.High ?? 0;
-        set { if (EnsureRange() is { } r && value != r.High) { r.High = Math.Round(value); OnPropertyChanged(); DraftEdited(); } }
+        set { if (EnsureRange() is { } r && value != r.High) { r.High = Math.Round(value); OnPropertyChanged(); OnPropertyChanged(nameof(PaletteHigh)); DraftEdited(); } }
     }
     private TemperatureRange? CurrentRange() => Lighting?.Ranges.GetValueOrDefault(Lighting.SourceRole);
     private TemperatureRange? EnsureRange()
@@ -192,17 +173,16 @@ public sealed partial class MainViewModel
         get => Lighting?.BlinkAboveCelsius ?? 85;
         set { if (Lighting?.BlinkAboveCelsius is null || value == Lighting.BlinkAboveCelsius) return; Lighting.BlinkAboveCelsius = Math.Round(value); OnPropertyChanged(); DraftEdited(); }
     }
-    public string BlinkLabel => $"Piscar em alerta acima de (°C, {RangeRoleName})";
+    public string BlinkLabel => $"Piscar quando passar de (°C, {RangeRoleName})";
     public string PaletteTitle => SelectedLightingMode switch
     {
         LightingMode.ComponentTemperature => $"Cor pela temperatura · {RangeRoleName}",
-        LightingMode.NormalizedMargin => "Cor pela margem térmica",
-        _ => "Cor por demanda de ventilação",
+        _ => "Cor pela velocidade das ventoinhas",
     };
 
     private void NotifyRangeAndBlink()
     {
-        foreach (var n in new[] { nameof(Saturation), nameof(LedGamma), nameof(ShowsTemperatureRange), nameof(RangeHint), nameof(ShowsRangeHint), nameof(RangeRoleName), nameof(RangeLow), nameof(RangeHigh),
+        foreach (var n in new[] { nameof(Saturation), nameof(LedGamma), nameof(ShowsTemperatureRange), nameof(PaletteLow), nameof(PaletteHigh), nameof(ShowsPalette), nameof(RangeHint), nameof(ShowsRangeHint), nameof(RangeRoleName), nameof(RangeLow), nameof(RangeHigh),
                      nameof(BlinkEnabled), nameof(BlinkAbove), nameof(BlinkLabel), nameof(PaletteTitle) })
             OnPropertyChanged(n);
     }
@@ -214,7 +194,8 @@ public sealed partial class MainViewModel
     }
     public Brush StaticColorBrush => Palette.FromHex(StaticColor);
     public IReadOnlyList<string> Swatches { get; } = ["#00BCD4", "#1E88E5", "#7C4DFF", "#E040FB", "#43A047", "#FDD835", "#FFA000", "#FFFFFF"];
-    public ICommand PickSwatchCommand => new RelayCommand(p => StaticColor = p as string ?? StaticColor);
+    private ICommand? _pickSwatchCommand;
+    public ICommand PickSwatchCommand => _pickSwatchCommand ??= new RelayCommand(p => StaticColor = p as string ?? StaticColor);
     public string NoDataColor
     {
         get => Lighting?.NoDataColorHex ?? "#404040";
@@ -229,15 +210,13 @@ public sealed partial class MainViewModel
     public int PaletteRevision { get => _paletteRevision; private set => Set(ref _paletteRevision, value); }
     public IReadOnlyDictionary<string, Brush> LightCaseBrushes { get => _lightCaseBrushes; private set => Set(ref _lightCaseBrushes, value); }
     public bool Sweeping { get => _sweeping; private set { if (Set(ref _sweeping, value)) OnPropertyChanged(nameof(SweepText)); } }
-    public string SweepText => _sweeping ? "Parar prévia" : "Pré-visualizar";
+    public string SweepText => _sweeping ? "Parar" : "Percorrer as cores";
     public ICommand PreviewSweepCommand { get; }
 
     /// <summary>Explica por que a faixa em °C não aparece (ela só existe no modo "Temperatura de um componente").</summary>
     public string RangeHint => ShowsTemperatureRange ? ""
-        : $"A faixa em °C (início azul, fim vermelho) só aparece no modo \"Temperatura de um componente\", escolhido no topo desta página. " +
-          $"No modo atual a cor segue {(SelectedLightingMode == LightingMode.CombinedDemand ? "a demanda de ventilação" : "a margem térmica")} em %. " +
-          "A iluminação é salva por perfil.";
-    public bool ShowsRangeHint => !ShowsTemperatureRange;
+        : "Para escolher a faixa em °C, use \"Temperatura de um componente\".";
+    public bool ShowsRangeHint => UsesThermalSource && !ShowsTemperatureRange;
 
     private ICommand? _copyLightingCommand;
     public ICommand CopyLightingCommand => _copyLightingCommand ??= new RelayCommand(CopyLightingToOtherProfiles);
@@ -277,14 +256,11 @@ public sealed partial class MainViewModel
             "Iluminação");
     }
 
-    private void BuildZones()
+    private void NotifyLighting()
     {
-        Zones.Clear();
         if (_draft is null) return;
-        foreach (var z in _draft.Lighting.Zones)
-            Zones.Add(new ZoneRow(this, z, z.Id switch { "gabinete" => "IconFan", "memorias" => "IconRam", "placa" => "IconBoard", "gpu" => "IconGpu", "a15" => "IconDrop", _ => "IconLayers" }));
         OnPropertyChanged(nameof(SelectedLightingMode)); OnPropertyChanged(nameof(SourceOptions)); OnPropertyChanged(nameof(SelectedSource));
-        OnPropertyChanged(nameof(SelectedEffect)); OnPropertyChanged(nameof(UsesStaticColor)); OnPropertyChanged(nameof(UsesThermalSource)); OnPropertyChanged(nameof(IsPerZone));
+        OnPropertyChanged(nameof(SelectedEffect)); OnPropertyChanged(nameof(UsesStaticColor)); OnPropertyChanged(nameof(UsesThermalSource));
         OnPropertyChanged(nameof(Brightness)); OnPropertyChanged(nameof(Gamma)); OnPropertyChanged(nameof(Transition)); OnPropertyChanged(nameof(CriticalAlert));
         OnPropertyChanged(nameof(StaticColor)); OnPropertyChanged(nameof(StaticColorBrush)); OnPropertyChanged(nameof(NoDataColor));
         NotifyRangeAndBlink();
@@ -325,21 +301,12 @@ public sealed partial class MainViewModel
         var snapshot = Live.State?.Snapshot;
         EngineResult? engine = snapshot is null ? null : new ThermalEngine(ProfileStore.Clone(_draft)).Evaluate(snapshot);
         var (pos, src) = mapper.ResolvePosition(engine, snapshot, _draft.AllowUnverifiedInputs);
-        if (_sweeping) { pos = SweepPosition(); src = "prévia: varredura 0–100%"; }
+        if (_sweeping) { pos = SweepPosition(); src = "Prévia de todas as cores"; }
         var alert = !_sweeping && l.CriticalAlertPriority && ThermalColorMapper.HasThermalAlert(engine);
         _globalBase = alert ? mapper.Scale(ColorHex.Parse(l.AlertColorHex)) : mapper.ColorAt(pos);
         _previewBlink = !_sweeping && mapper.UpdateBlink(snapshot, _draft.AllowUnverifiedInputs);
 
-        _zoneBase.Clear();
-        foreach (var z in Zones)
-        {
-            var (c, zsrc, noData) = _sweeping ? (mapper.ColorAt(pos), src, false) : mapper.ZoneColor(z.Zone, engine, snapshot, _draft.AllowUnverifiedInputs);
-            if (_sweeping && l.Effect == LightingEffect.PerZone) c = mapper.PaletteAt(pos);
-            _zoneBase[z.Zone.Id] = c;
-            z.SourceText = noData ? zsrc + " → sem dados" : zsrc;
-        }
-
-        var shown = mapper.DependsOnTelemetry || l.Effect == LightingEffect.PerZone ? pos : null;
+        var shown = mapper.DependsOnTelemetry ? pos : null;
         PalettePosition = shown;
         PaletteLabel = shown is double p ? $"{p:0}% · {LightingEffects.Name(mapper.PaletteAt(p))}" : "";
         PaletteRevision++;
@@ -347,10 +314,10 @@ public sealed partial class MainViewModel
             ? $" ({tc:0} °C)" : "";
         if (shown is double ps && tempText != "") PaletteLabel = $"{tempText.Trim(' ', '(', ')')} · {LightingEffects.Name(mapper.PaletteAt(ps))}";
         LightPreviewText = _previewBlink ? $"ALERTA: acima de {l.BlinkAboveCelsius:0} °C, a cor pisca{tempText}"
-            : alert ? "Alerta térmico ativo: cor de alerta sobrepõe a estética"
-            : l.Effect == LightingEffect.Rainbow ? "Arco-íris: ciclo contínuo (no hardware, usar o efeito interno do dispositivo)"
-            : l.Effect == LightingEffect.Breathing ? $"Respiração lenta ({LightingEffects.BreathingPeriod:0} s) com a cor fixa"
-            : l.Effect == LightingEffect.PerZone ? "Por componente: cada zona segue a própria fonte"
+            : alert ? "Alerta de temperatura: a cor de alerta tem prioridade"
+            : l.Effect == LightingEffect.Rainbow ? "Arco-íris: no gabinete roda o efeito gravado na placa"
+            : l.Effect == LightingEffect.Breathing ? "Respiração: no gabinete roda o efeito gravado na placa"
+            : l.Effect == LightingEffect.Static || l.Mode == LightingMode.Static ? $"Cor fixa: {LightingEffects.Name(_globalBase)}"
             : pos is double pp ? $"{src}{tempText}: {pp:0}% → {LightingEffects.Name(_globalBase)}" : $"{src} → sem dados (cor neutra)";
         if (!_lightingVisible) AnimateFrame();
     }
@@ -370,14 +337,7 @@ public sealed partial class MainViewModel
         var global = Anim(_globalBase, 0);
         LightPreview = Palette.FromRgb(global);
         var map = new Dictionary<string, Brush>();
-        int idx = 0;
-        foreach (var z in Zones)
-        {
-            var baseColor = _zoneBase.TryGetValue(z.Zone.Id, out var zc) ? zc : _globalBase;
-            var brush = Palette.FromRgb(Anim(baseColor, idx++));
-            z.Preview = brush;
-            map[z.Zone.Id] = brush;
-        }
+        for (int i = 0; i < CaseAreas.Length; i++) map[CaseAreas[i]] = Palette.FromRgb(Anim(_globalBase, i));
         LightCaseBrushes = map;
     }
 }

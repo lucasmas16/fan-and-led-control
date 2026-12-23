@@ -30,11 +30,13 @@ public sealed class ControlLoop : IDisposable
     private DateTimeOffset? _lastCycle;
     private double? _cpuTemp;
     private string _message = "iniciando";
+    private string? _loadFailure;
+    private DateTime _soakPrunedOn;
     private DateTimeOffset _openedAt;
     private readonly SoakRecorder _soak = new();
     private IReadOnlyList<string> _otherFan = [];
     private long _ticks;
-    private readonly LampArrayLightOutput _lightOutput = new();
+    private readonly LightingOutput _lightOutput;
     private readonly LightingSupervisor _lights;
     private ThermalColorMapper? _mapper;
     private readonly SensorRecovery _recovery = new();
@@ -42,10 +44,12 @@ public sealed class ControlLoop : IDisposable
     public ControlLoop(ServiceLog log)
     {
         _log = log;
-        _supervisor = new ControlSupervisor(LoadConfig());
+        _lightOutput = new LightingOutput(_log.Write);
+        _supervisor = new ControlSupervisor(new ControlConfig()); // desligado até o control.json ser lido em Open()
         _lights = new LightingSupervisor(_lightOutput, _log.Write);
-        if (_lightOutput.RecoverFromPreviousRun() is { } recovered) _log.Write(recovered);
-        Open();
+        // Depois de Open: a RAM só responde com o driver já aberto pelo LHM. As luzes da placa não dependem dele.
+        try { Open(); }
+        finally { if (_lightOutput.RecoverFromPreviousRun() is { } recovered) _log.Write(recovered); }
     }
 
     public DateTimeOffset StartedAt { get; } = DateTimeOffset.Now;
@@ -54,7 +58,6 @@ public sealed class ControlLoop : IDisposable
     private void Open()
     {
         _openedAt = DateTimeOffset.Now;
-        PruneSoak();
         StartProviders();
         _io = new LhmChannelIo();
         _log.Write($"Canais encontrados no LHM: {_io.ChannelCount}/{QualificationPolicy.Channels.Count}" +
@@ -71,12 +74,14 @@ public sealed class ControlLoop : IDisposable
     }
 
     /// <summary>Repasse das leituras ao app (sem tomar o _gate: o registro tem trava própria).</summary>
-    public SensorFeed Feed()
+    public SensorFeed Feed(int knownDescriptors = 0)
     {
+        var version = _registry.DescriptorsVersion;
         ISensorProvider[] providers;
         try { providers = [.. _providers]; } catch { providers = []; }
-        return new SensorFeed(DateTimeOffset.UtcNow, ServiceVersion(), _registry.Descriptors, _registry.LatestAll(),
-            providers.Select(p => new FeedProvider(p.ProviderId, p.DisplayName, p.Status.State.ToString(), p.Status.Message)).ToList());
+        return new SensorFeed(DateTimeOffset.UtcNow, ServiceVersion(),
+            knownDescriptors == version ? [] : _registry.Descriptors, _registry.LatestAll(),
+            providers.Select(p => new FeedProvider(p.ProviderId, p.DisplayName, p.Status.State.ToString(), p.Status.Message)).ToList(), version);
     }
 
     private void StartProviders()
@@ -123,10 +128,11 @@ public sealed class ControlLoop : IDisposable
         _registry.ClearSamples();
     }
 
+    /// <summary>Conteúdo ilegível = controle desligado. Arquivo ocupado lança IOException: quem chama mantém o que já valia.</summary>
     private static ControlConfig LoadConfig()
     {
-        try { return File.Exists(ConfigPath) ? JsonSerializer.Deserialize<ControlConfig>(File.ReadAllText(ConfigPath), Json.Options) ?? new() : new(); }
-        catch { return new ControlConfig(); } // configuração ilegível = controle desligado
+        try { return File.Exists(ConfigPath) ? Json.Read<ControlConfig>(ConfigPath) ?? new() : new(); }
+        catch (JsonException) { return new ControlConfig(); }
     }
 
     private void ReloadProfile(bool force)
@@ -136,13 +142,16 @@ public sealed class ControlLoop : IDisposable
         var configStamp = File.Exists(ConfigPath) ? File.GetLastWriteTimeUtc(ConfigPath) : default;
         if (!force && settingsStamp == _settingsStamp && profileDir == _profileStamp && configStamp == _configStamp) return;
 
+        // Cada carimbo só é guardado depois de uma leitura bem-sucedida; senão o próximo ciclo tenta de novo.
+        string? failure = null;
         if (force || configStamp != _configStamp)
         {
-            var cfg = LoadConfig();
-            _supervisor.Reconfigure(cfg);
-            _log.Write($"Configuração: controle {(cfg.Enabled ? "LIGADO" : "desligado")}, grupos [{string.Join(", ", cfg.Groups)}], " +
-                       $"cedidos pelo dono externo [{string.Join(", ", cfg.ReleasedByExternalOwner)}], " +
-                       $"luzes {(cfg.LightingEnabled ? "LIGADAS" : "com a placa")}");
+            try
+            {
+                ApplyConfig(LoadConfig());
+                _configStamp = configStamp;
+            }
+            catch (Exception ex) { failure = "Falha ao ler control.json: " + ex.Message; }
         }
         if (force || settingsStamp != _settingsStamp || profileDir != _profileStamp)
         {
@@ -150,7 +159,7 @@ public sealed class ControlLoop : IDisposable
             {
                 var settings = new SettingsStore().Load();
                 var all = new ProfileStore().LoadAll();
-                var profile = all.FirstOrDefault(p => p.Id == settings.ActiveProfileId) ?? all.First();
+                var profile = all.FirstOrDefault(p => p.Id == settings.ActiveProfileId) ?? _profile ?? all.First();
                 if (_profile is null || profile.Id != _profile.Id || profile.Version != _profile.Version)
                 {
                     _engine = new ThermalEngine(profile);
@@ -159,10 +168,21 @@ public sealed class ControlLoop : IDisposable
                 }
                 _profile = profile;
                 _bindings = [.. settings.Bindings];
+                _settingsStamp = settingsStamp;
+                _profileStamp = profileDir;
             }
-            catch (Exception ex) { _log.Write("Falha ao carregar perfil/vínculos: " + ex.Message); }
+            catch (Exception ex) { failure = "Falha ao carregar perfil/vínculos: " + ex.Message; }
         }
-        _settingsStamp = settingsStamp; _profileStamp = profileDir; _configStamp = configStamp;
+        if (failure is not null && failure != _loadFailure) _log.Write(failure);
+        _loadFailure = failure;
+    }
+
+    private void ApplyConfig(ControlConfig cfg)
+    {
+        _supervisor.Reconfigure(cfg);
+        _log.Write($"Configuração: controle {(cfg.Enabled ? "LIGADO" : "desligado")}, grupos [{string.Join(", ", cfg.Groups)}], " +
+                   $"cedidos pelo dono externo [{string.Join(", ", cfg.ReleasedByExternalOwner)}], " +
+                   $"luzes {(cfg.LightingEnabled ? "LIGADAS" : "com a placa")}");
     }
 
     /// <summary>Um ciclo do laço. Chamado a cada 1 s pelo host.</summary>
@@ -189,7 +209,7 @@ public sealed class ControlLoop : IDisposable
                 StepLights(now, result, snapshot);
                 CheckSensorRecovery(now, result);
                 var controlled = _supervisor.Status.Count(c => c.State == ChannelState.Controlled);
-                _message = _supervisor.Config.Enabled ? $"controlando {controlled} canal(is)" : "controle desligado (firmware no comando)";
+                _message = _supervisor.Config.Enabled ? $"controlando {controlled} conector(es)" : "controle desligado (BIOS no comando)";
             }
             catch (Exception ex)
             {
@@ -216,7 +236,12 @@ public sealed class ControlLoop : IDisposable
     private void CheckOtherFanSoftware()
     {
         IReadOnlyList<string> now;
-        try { now = FanSoftware.Detect(System.Diagnostics.Process.GetProcesses().Select(p => p.ProcessName)); }
+        try
+        {
+            var processes = System.Diagnostics.Process.GetProcesses();
+            try { now = FanSoftware.Detect(processes.Select(p => p.ProcessName).ToList()); }
+            finally { foreach (var p in processes) p.Dispose(); }
+        }
         catch { return; }
         foreach (var name in now.Except(_otherFan))
             _log.Write($"Programa de ventoinha aberto: {name} (pode reescrever os canais controlados)");
@@ -228,6 +253,7 @@ public sealed class ControlLoop : IDisposable
     private void WriteSoak(IReadOnlyList<string> lines)
     {
         if (lines.Count == 0) return;
+        if (_soakPrunedOn != DateTime.Today) PruneSoak(); // o PC pode ficar semanas ligado
         try
         {
             Directory.CreateDirectory(AppPaths.Logs);
@@ -240,8 +266,9 @@ public sealed class ControlLoop : IDisposable
     }
 
     /// <summary>Mantém só 14 dias de resumos por minuto.</summary>
-    private static void PruneSoak()
+    private void PruneSoak()
     {
+        _soakPrunedOn = DateTime.Today;
         try
         {
             foreach (var f in Directory.Exists(AppPaths.Logs) ? Directory.GetFiles(AppPaths.Logs, "minuto-*.csv") : [])
@@ -278,7 +305,7 @@ public sealed class ControlLoop : IDisposable
             return new ControlServiceStatus(ControlProtocol.Version, typeof(ControlLoop).Assembly.GetName().Version?.ToString(3) ?? "?",
                 StartedAt, _lastCycle, cfg.Enabled, cfg.Groups, _profile?.Name, _cpuTemp,
                 _paused ? "pausado (suspensão)" : _message, _supervisor.Status, _otherFan,
-                cfg.LightingEnabled, _lights.Message, _lights.LastColor is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : null);
+                cfg.LightingEnabled, _lights.Message, _lights.LastColor is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : null, _profile?.Version);
         }
     }
 
@@ -294,12 +321,12 @@ public sealed class ControlLoop : IDisposable
                     cfg.Enabled = false;
                     cfg.LightingEnabled = false;
                     _lights.Release("pedido pelo app");
-                    try { File.WriteAllText(ConfigPath, JsonSerializer.Serialize(cfg, Json.Options)); } catch { }
+                    try { Json.WriteAtomic(ConfigPath, cfg); } catch (Exception ex) { _log.Write("Falha ao gravar control.json: " + ex.Message); }
                     _supervisor.Reconfigure(cfg);
                     Apply(_supervisor.ReleaseAll("pedido pelo app"));
                     _io?.ReleaseWritten();
                     _log.Write("Pedido do app: todos os canais e as luzes devolvidos ao firmware; controle desligado");
-                    _message = "controle desligado (firmware no comando)";
+                    _message = "controle desligado (BIOS no comando)";
                     return "ok";
                 case ControlRequestKind.Reload:
                     ReloadProfile(force: true);

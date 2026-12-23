@@ -3,8 +3,7 @@
   Remove o Fan & LED Control do usuário atual.
 .DESCRIPTION
   Apaga a pasta instalada, o atalho do Menu Iniciar e a entrada de inicialização comum (HKCU Run).
-  A tarefa elevada "FanLedControl (elevado)" só pode ser removida por um PowerShell elevado ou pelo próprio app
-  (Configurações, desligando "Iniciar com o Windows elevado").
+  A tarefa "FanLedControl (elevado)", usada até a 1.5.0, só pode ser removida por um PowerShell como administrador.
   Dados (perfis, vínculos, histórico) em %LOCALAPPDATA%\FanLedControl só são apagados com -RemoverDados.
 #>
 param([switch]$RemoverDados)

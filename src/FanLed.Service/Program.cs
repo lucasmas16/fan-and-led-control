@@ -59,7 +59,7 @@ if (console)
     return RunLoop(stop, _ => { });
 }
 
-if (!WindowsServiceHost.Run(RunLoop))
+if (!WindowsServiceHost.Run(RunLoop, ex => log.Write("Serviço interrompido por erro: " + ex)))
 {
     Console.WriteLine("Este executável roda como serviço Windows (instale com scripts\\servico.ps1) ou com --console.");
     return 2;

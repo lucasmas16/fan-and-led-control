@@ -36,6 +36,7 @@ public partial class WidgetWindow : Window
         DataContext = vm;
         ApplySettings();
         vm.WidgetSettingsChanged += OnSettingsChanged;
+        IsVisibleChanged += (_, _) => vm.WidgetActive = IsVisible;
         Loaded += (_, _) => PlaceOnScreen();
         SourceInitialized += (_, _) =>
         {

@@ -118,7 +118,6 @@ public static class DefaultProfiles
             new(80, "#FFA000"),
             new(100, "#E53935"),
         ],
-        Zones = DefaultZones(),
         Ranges = new()
         {
             [ThermalRole.Cpu] = new(40, 90),
@@ -129,16 +128,6 @@ public static class DefaultProfiles
             [ThermalRole.VrmMos] = new(45, 95),
         },
     };
-
-    /// <summary>Zonas candidatas da máquina (plano, seção 10): todas "a validar" até o OpenRGB enumerar.</summary>
-    public static List<LightingZone> DefaultZones() =>
-    [
-        new() { Id = "gabinete", Name = "Gabinete", Description = "Fans do radiador, base, lateral e traseira" },
-        new() { Id = "a15", Name = "Bloco A15", Description = "Bomba/bloco do water cooler", SourceRole = ThermalRole.Cpu },
-        new() { Id = "memorias", Name = "Memórias", Description = "Módulos de RAM", SourceRole = ThermalRole.Ram1 },
-        new() { Id = "placa", Name = "Placa-mãe", Description = "Iluminação da placa", SourceRole = ThermalRole.VrmMos },
-        new() { Id = "gpu", Name = "GPU", Description = "Placa de vídeo", SourceRole = ThermalRole.Gpu },
-    ];
 
     private static CurveDefinition Cpu((double, double)[] pts) => new()
     {

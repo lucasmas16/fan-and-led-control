@@ -85,22 +85,6 @@ public class LightingEffectTests
     }
 
     [Fact]
-    public void Per_zone_ram_uses_hottest_module()
-    {
-        var s = DefaultProfiles.DefaultLighting();
-        s.Effect = LightingEffect.PerZone;
-        var m = new ThermalColorMapper(s);
-        var snap = ThermalSnapshot.FromValues(TimeSpan.Zero, new Dictionary<ThermalRole, double?>
-        {
-            [ThermalRole.Ram1] = 40, [ThermalRole.Ram2] = 63,
-        });
-        var zone = s.Zones.Single(z => z.Id == "memorias");
-        var (_, src, noData) = m.ZoneColor(zone, null, snap, true);
-        Assert.False(noData);
-        Assert.Contains("80%", src); // (63-35)/35
-    }
-
-    [Fact]
     public void Static_and_breathing_never_report_no_data()
     {
         var s = DefaultProfiles.DefaultLighting();

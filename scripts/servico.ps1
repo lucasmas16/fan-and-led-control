@@ -5,7 +5,7 @@
   O serviço roda como LocalSystem a partir de %ProgramFiles%\FanLedControl\Servico (pasta só gravável por
   administradores) e lê o perfil, os vínculos e o control.json da pasta de dados do usuário que o instalou.
   Instalar NÃO liga o controle: control.json começa desligado e o controle é ligado no app
-  (Configurações → Controle real). Parar ou remover o serviço devolve os canais ao modo da BIOS.
+  (Configurações → Controle das ventoinhas e das luzes). Parar ou remover o serviço devolve os canais ao modo da BIOS.
 .EXAMPLE
   .\servico.ps1 -Instalar          # a partir do pacote (pasta "servico" ao lado deste script)
   .\servico.ps1 -Status
@@ -51,6 +51,14 @@ if ($Instalar) {
   cmd /c "sc.exe description $name `"Aplica as curvas do Fan & LED Control nos canais aprovados. Parar o serviço devolve as ventoinhas à BIOS.`"" | Out-Null
   # Se o processo cair, reinicia em 10 s: o novo processo reassume ou devolve os canais conforme control.json.
   cmd /c "sc.exe failure $name reset= 86400 actions= restart/10000" | Out-Null
+  # Também reinicia quando o serviço termina sozinho com código de erro, não só quando o processo morre.
+  cmd /c "sc.exe failureflag $name 1" | Out-Null
+  # Tarefa que abria o app como administrador até a 1.5.0: desnecessária com o serviço.
+  cmd /c 'schtasks /Query /TN "FanLedControl (elevado)" >nul 2>nul'
+  if ($LASTEXITCODE -eq 0) {
+    cmd /c 'schtasks /Delete /TN "FanLedControl (elevado)" /F >nul 2>nul'
+    if ($LASTEXITCODE -eq 0) { Write-Host "Tarefa antiga de abertura como administrador removida." } else { Write-Warning "Não foi possível remover a tarefa antiga FanLedControl (elevado)." }
+  }
   $ErrorActionPreference = "Stop"
   Start-Service $name
   $cfg = Join-Path $Dados "control.json"

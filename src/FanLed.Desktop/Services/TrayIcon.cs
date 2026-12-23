@@ -37,7 +37,7 @@ public sealed class TrayIcon : IDisposable
         m.Items.Add(new Forms.ToolStripMenuItem("Widget: cliques atravessam (desmarque aqui para recuperar)", null,
             (_, _) => _app.WidgetClickThrough = !_app.WidgetClickThrough) { Checked = _app.WidgetClickThrough });
 
-        var profiles = new Forms.ToolStripMenuItem("Perfil (simulação)");
+        var profiles = new Forms.ToolStripMenuItem("Perfil");
         foreach (var p in _app.Host.Profiles.LoadAll())
         {
             var id = p.Id;

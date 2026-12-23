@@ -2,6 +2,8 @@ using System.Collections;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using FanLed.Domain;
+using FanLed.Engine;
 
 namespace FanLed.Desktop.Infrastructure;
 
@@ -16,7 +18,7 @@ public sealed class InverseBoolToVisibilityConverter : IValueConverter
 public sealed class JoinConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is IEnumerable e and not string ? string.Join(", ", e.Cast<object>()) : value?.ToString() ?? "";
+        value is IEnumerable e and not string ? string.Join(", ", e.Cast<object>().Select(x => x is ThermalRole r ? ThermalRoles.DisplayName(r) : x)) : value?.ToString() ?? "";
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         Binding.DoNothing;
 }
@@ -43,6 +45,13 @@ public sealed class NotEmptyToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
         value is null || value is string { Length: 0 } || value is ICollection { Count: 0 } ? Visibility.Collapsed : Visibility.Visible;
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Visível quando a contagem é maior que zero.</summary>
+public sealed class CountToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is > 0 ? Visibility.Visible : Visibility.Collapsed;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 

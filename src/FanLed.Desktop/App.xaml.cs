@@ -16,6 +16,7 @@ public partial class App : Application
     private WidgetWindow? _widget;
     private MainWindow? _main;
     private bool _quitting;
+    public bool Quitting => _quitting;
 
     public LiveViewModel? Live { get; private set; }
     public MonitoringHost Host => _host!;

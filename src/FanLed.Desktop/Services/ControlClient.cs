@@ -10,17 +10,24 @@ namespace FanLed.Desktop.Services;
 /// <summary>Cliente do pipe do serviço de controle. Sem serviço instalado, devolve null (o app continua só observando).</summary>
 public static class ControlClient
 {
-    public static ControlServiceStatus? Send(ControlRequestKind command, int timeoutMs = 600)
+    private const int ReplyTimeoutMs = 3000;
+
+    public static ControlServiceStatus? Send(ControlRequestKind command, int timeoutMs = 600) =>
+        Exchange<ControlServiceStatus>(new ControlRequest(command), timeoutMs);
+
+    /// <summary>Um pedido e uma resposta. Tem limite de tempo nos dois sentidos: serviço travado não trava o app.</summary>
+    internal static T? Exchange<T>(ControlRequest request, int connectTimeoutMs) where T : class
     {
         try
         {
-            using var pipe = new NamedPipeClientStream(".", ControlProtocol.PipeName, PipeDirection.InOut, PipeOptions.None);
-            pipe.Connect(timeoutMs);
-            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            using var pipe = new NamedPipeClientStream(".", ControlProtocol.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            pipe.Connect(connectTimeoutMs);
+            using var limit = new CancellationTokenSource(ReplyTimeoutMs);
+            var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, ControlProtocol.Json) + "\n");
+            pipe.WriteAsync(bytes, limit.Token).AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
             using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
-            writer.WriteLine(JsonSerializer.Serialize(new ControlRequest(command), ControlProtocol.Json));
-            var line = reader.ReadLine();
-            return line is null ? null : JsonSerializer.Deserialize<ControlServiceStatus>(line, ControlProtocol.Json);
+            var line = Task.Run(() => reader.ReadLineAsync(limit.Token).AsTask()).GetAwaiter().GetResult();
+            return line is null ? null : JsonSerializer.Deserialize<T>(line, ControlProtocol.Json);
         }
         catch { return null; }
     }
@@ -29,8 +36,8 @@ public static class ControlClient
 
     public static ControlConfig LoadConfig()
     {
-        try { return File.Exists(ConfigPath) ? JsonSerializer.Deserialize<ControlConfig>(File.ReadAllText(ConfigPath), Json.Options) ?? new() : new(); }
-        catch { return new ControlConfig(); }
+        try { return File.Exists(ConfigPath) ? Json.Read<ControlConfig>(ConfigPath) ?? new() : new(); }
+        catch (JsonException) { return new ControlConfig(); }
     }
 
     public static void SaveConfig(ControlConfig config) => Json.WriteAtomic(ConfigPath, config);

@@ -71,7 +71,7 @@ public sealed class LightingSupervisor(ILightOutput output, Action<string> log)
             }
             output.SetColor(ThermalColorMapper.LedCorrect(frame.Color, settings.LedGamma));
             LastColor = frame.Color;
-            Message = $"cor {LightingEffects.Name(frame.Color)} · {frame.Source}" + (frame.NoData ? " (sem dados)" : "");
+            Message = $"{LightingEffects.Name(frame.Color)} · {frame.Source}" + (frame.NoData ? " (sem dados)" : "");
         }
         catch (Exception ex)
         {

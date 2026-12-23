@@ -30,7 +30,8 @@ public sealed class HistorySeriesToggle(MainViewModel owner, string key, string 
     public bool On { get => _on; set { if (Set(ref _on, value)) owner.RefreshHistoryCommand.Execute(null); } }
 }
 
-public sealed record SeriesSummary(string Label, Brush Brush, string Text);
+/// <summary>Linha do resumo do período. Textos prontos para exibição ("—" = sem dados).</summary>
+public sealed record SeriesSummary(string Label, Brush Brush, string Min, string Median, string P95, string Max, string Missing);
 
 /// <summary>Página Histórico (plano, seção 19): séries alinhadas no tempo, eventos sobrepostos e exportação com contexto.</summary>
 public sealed partial class MainViewModel
@@ -39,10 +40,14 @@ public sealed partial class MainViewModel
     private IReadOnlyList<ChartSeries> _tempSeries = [], _demandSeries = [], _rpmSeries = [];
     private IReadOnlyList<ChartEvent> _chartEvents = [];
     private DateTimeOffset _historyEnd = DateTimeOffset.UtcNow;
-    private bool _historyLive = true;
+    private bool _historyLive = true, _historyBusy, _historyAgain;
+    private DateTime _historyNext;
 
     public ObservableCollection<EventRow> Events { get; } = [];
     public ObservableCollection<HistorySeriesToggle> HistoryToggles { get; } = [];
+    public IEnumerable<HistorySeriesToggle> TempToggles => HistoryToggles.Where(t => t.Key.StartsWith("r:"));
+    public IEnumerable<HistorySeriesToggle> DemandToggles => HistoryToggles.Where(t => t.Key.StartsWith("g:"));
+    public IEnumerable<HistorySeriesToggle> RpmToggles => HistoryToggles.Where(t => t.Key == "pump" || t.Key.StartsWith("t:"));
     public ObservableCollection<SeriesSummary> HistorySummaries { get; } = [];
     public IReadOnlyList<Option<int>> HistoryPeriods { get; } =
         [new(10, "10 min"), new(30, "30 min"), new(60, "1 h"), new(360, "6 h"), new(1440, "24 h")];
@@ -57,8 +62,8 @@ public sealed partial class MainViewModel
     public IReadOnlyList<ChartSeries> DemandSeries { get => _demandSeries; private set => Set(ref _demandSeries, value); }
     public IReadOnlyList<ChartSeries> RpmSeries { get => _rpmSeries; private set => Set(ref _rpmSeries, value); }
     public IReadOnlyList<ChartEvent> ChartEvents { get => _chartEvents; private set => Set(ref _chartEvents, value); }
-    /// <summary>Atualiza a cada 2 s enquanto ligado.</summary>
-    public bool HistoryLive { get => _historyLive; set => Set(ref _historyLive, value); }
+    /// <summary>Acompanha o tempo real enquanto ligado, no ritmo em que surge um ponto novo no gráfico.</summary>
+    public bool HistoryLive { get => _historyLive; set { if (Set(ref _historyLive, value) && value) RefreshHistory(); } }
     public ICommand RefreshEventsCommand { get; }
     public ICommand RefreshHistoryCommand { get; }
     public ICommand ExportHistoryCommand { get; }
@@ -73,13 +78,15 @@ public sealed partial class MainViewModel
             HistoryToggles.Add(new HistorySeriesToggle(this, "r:" + r, ThermalRoles.DisplayName(r), Palette.ForRole(r), r != ThermalRole.IGpu));
         foreach (var g in _host.Profile.Groups.Where(g => g.Mode == GroupMode.Simulated))
             HistoryToggles.Add(new HistorySeriesToggle(this, "g:" + g.Id, g.Name, GroupBrush(g.Id), g.Id is "radiador" or "lateral"));
-        HistoryToggles.Add(new HistorySeriesToggle(this, "pump", "Bomba (RPM)", Palette.Accent, true));
+        HistoryToggles.Add(new HistorySeriesToggle(this, "pump", "Bomba", Palette.Accent, true));
         foreach (var c in _host.Settings.Connections.Where(c => c.GroupId != "bomba"))
             foreach (var t in c.Tachs())
             {
                 var header = _host.Registry.Descriptor(t)?.CandidateName ?? t;
-                HistoryToggles.Add(new HistorySeriesToggle(this, "t:" + t, $"RPM · {_host.Profile.FindGroup(c.GroupId)?.Name ?? c.GroupId} · {header}", GroupBrush(c.GroupId), false));
-            }
+                HistoryToggles.Add(new HistorySeriesToggle(this, "t:" + t, $"{(_host.Profile.FindGroup(c.GroupId)?.Name ?? c.GroupId).Split(' ')[0]} · {header}", GroupBrush(c.GroupId), false));
+                OnPropertyChanged(nameof(HistoryPeriod));
+        OnPropertyChanged(nameof(TempToggles)); OnPropertyChanged(nameof(DemandToggles)); OnPropertyChanged(nameof(RpmToggles));
+    }
     }
 
     private static Brush GroupBrush(string id) => id switch
@@ -98,74 +105,91 @@ public sealed partial class MainViewModel
         foreach (var e in _host.History.RecentEvents()) Events.Add(new EventRow(e.Utc, e.Kind, e.Message));
     }
 
-    private void RefreshHistory()
+    private sealed record HistoryRequest(HistorySeriesToggle Toggle, string Unit, string? Series, bool Group);
+    private sealed record HistoryResult(HistoryRequest Request, List<ChartPoint> Points, HistoryStats? Stats);
+
+    /// <summary>Lê e resume o período fora da thread da interface. Só com a página aberta.</summary>
+    private void RefreshHistory() => RefreshHistory(onlyIfDue: false);
+
+    private async void RefreshHistory(bool onlyIfDue)
     {
+        if (_page != Pages.History) return;
         EnsureHistoryToggles();
-        HistorySummaries.Clear();
-        if (_host.History is null)
+        if (onlyIfDue && DateTime.UtcNow < _historyNext) return;
+        if (_historyBusy) { _historyAgain |= !onlyIfDue; return; }
+        if (_host.History is not { } store)
         {
             TempSeries = DemandSeries = RpmSeries = [];
-            HistorySummaries.Add(new("Histórico", Palette.Dim, "desativado nas configurações"));
+            HistorySummaries.Clear();
+            HistorySummaries.Add(new("Gravação desligada nas Configurações", Palette.Dim, "", "", "", "", ""));
             return;
         }
-        var to = DateTimeOffset.UtcNow;
-        var from = to.AddSeconds(-HistorySeconds);
-        HistoryEnd = to;
-        // Agregação para manter o desenho leve: ~1 ponto a cada (janela/600) s.
-        var bucket = Math.Max(1, HistorySeconds / 600);
-        List<ChartPoint> Points(IReadOnlyList<HistoryPoint> pts) => Downsample(pts, to, bucket);
 
-        var temps = new List<ChartSeries>(); var demand = new List<ChartSeries>(); var rpm = new List<ChartSeries>();
-        foreach (var t in HistoryToggles.Where(t => t.On))
+        var seconds = HistorySeconds;
+        var to = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var from = to.AddSeconds(-seconds);
+        var bucket = (int)Math.Max(1, seconds / 600); // ~600 pontos por linha, qualquer que seja o período
+        var requests = HistoryToggles.Where(t => t.On).Select(t => t.Key switch
         {
-            IReadOnlyList<HistoryPoint>? raw = null;
-            string unit = "°C";
-            if (t.Key.StartsWith("r:") && Enum.TryParse<ThermalRole>(t.Key[2..], out var role))
-            {
-                var b = _host.Settings.Bindings.FirstOrDefault(x => x.Role == role);
-                if (b?.SensorId is not null) raw = _host.History.Query(b.SensorId, from, to);
-                if (raw is not null) temps.Add(new ChartSeries(t.Label, t.Brush, Points(raw), unit));
-            }
-            else if (t.Key.StartsWith("g:"))
-            {
-                unit = "%";
-                raw = _host.History.QueryDecisions(t.Key[2..], from, to);
-                demand.Add(new ChartSeries(t.Label, t.Brush, Points(raw), unit));
-            }
-            else if (t.Key == "pump" || t.Key.StartsWith("t:"))
-            {
-                unit = "RPM";
-                var id = t.Key == "pump"
-                    ? _host.Settings.Bindings.FirstOrDefault(x => x.Role == ThermalRole.Pump)?.SensorId
-                    : t.Key[2..];
-                if (id is not null) { raw = _host.History.Query(id, from, to); rpm.Add(new ChartSeries(t.Label, t.Brush, Points(raw), unit)); }
-            }
-            HistorySummaries.Add(new(t.Label, t.Brush, raw is null ? "sem sensor mapeado" : Summary(raw, unit)));
-        }
-        TempSeries = temps; DemandSeries = demand; RpmSeries = rpm;
-        ChartEvents = _host.History.QueryEvents(from, to).Select(e => new ChartEvent((e.Utc - to).TotalSeconds, $"{e.Kind}: {e.Message}")).ToList();
-    }
+            "pump" => new HistoryRequest(t, "RPM", BoundSensor(ThermalRole.Pump), false),
+            ['t', ':', .. var id] => new HistoryRequest(t, "RPM", id, false),
+            ['g', ':', .. var id] => new HistoryRequest(t, "%", id, true),
+            ['r', ':', .. var role] => new HistoryRequest(t, "°C", BoundSensor(Enum.Parse<ThermalRole>(role)), false),
+            _ => new HistoryRequest(t, "", null, false),
+        }).ToList();
 
-    private static List<ChartPoint> Downsample(IReadOnlyList<HistoryPoint> pts, DateTimeOffset end, double bucket)
-    {
-        var list = new List<ChartPoint>();
-        if (bucket <= 1.01) { foreach (var p in pts) list.Add(new((p.Utc - end).TotalSeconds, p.Value)); return list; }
-        foreach (var g in pts.GroupBy(p => Math.Floor((p.Utc - end).TotalSeconds / bucket)))
+        _historyBusy = true;
+        try
         {
-            var valid = g.Where(p => p.Value is not null).Select(p => p.Value!.Value).ToList();
-            list.Add(new(g.Key * bucket, valid.Count == 0 ? null : valid.Max())); // máximo do intervalo: picos curtos não somem
+            var (results, events) = await Task.Run(() =>
+            {
+                var list = requests.Select(r =>
+                {
+                    IReadOnlyList<HistorySegment> segments = r.Series is null ? []
+                        : r.Group ? store.DecisionSegments(r.Series, from, to) : store.Segments(r.Series, from, to);
+                    var points = HistoryChart.Buckets(segments, bucket).Select(p => new ChartPoint((p.Utc - to).TotalSeconds, p.Value)).ToList();
+                    return new HistoryResult(r, points, HistoryStats.From(segments));
+                }).ToList();
+                var ev = store.QueryEvents(from, to).Select(e => new ChartEvent((e.Utc - to).TotalSeconds, $"{e.Kind}: {e.Message}")).ToList();
+                return (list, ev);
+            });
+            if (seconds != HistorySeconds) { _historyAgain = true; return; }
+            HistoryEnd = to;
+            List<ChartSeries> Of(string unit) => results.Where(r => r.Request.Unit == unit && r.Points.Count > 0)
+                .Select(r => new ChartSeries(r.Request.Toggle.Label, r.Request.Toggle.Brush, r.Points, unit)).ToList();
+            TempSeries = Of("°C"); DemandSeries = Of("%"); RpmSeries = Of("RPM");
+            ChartEvents = events;
+            var summaries = results.Select(Summary).ToList();
+            if (!summaries.SequenceEqual(HistorySummaries))
+            {
+                HistorySummaries.Clear();
+                foreach (var s in summaries) HistorySummaries.Add(s);
+            }
         }
-        return list;
+        catch (Exception ex)
+        {
+            HistorySummaries.Clear();
+            HistorySummaries.Add(new("Não foi possível ler o histórico: " + ex.Message, Palette.Bad, "", "", "", "", ""));
+        }
+        finally
+        {
+            _historyBusy = false;
+            _historyNext = DateTime.UtcNow.AddSeconds(Math.Clamp(bucket, 2, 60));
+        }
+        if (_historyAgain) { _historyAgain = false; RefreshHistory(); }
     }
 
-    private static string Summary(IReadOnlyList<HistoryPoint> pts, string unit)
+    private string? BoundSensor(ThermalRole role) => _host.Settings.Bindings.FirstOrDefault(b => b.Role == role)?.SensorId;
+
+    private static SeriesSummary Summary(HistoryResult r)
     {
-        var valid = pts.Where(p => p.Value is not null).Select(p => p.Value!.Value).OrderBy(v => v).ToList();
-        if (valid.Count == 0) return $"{pts.Count} amostras, nenhuma válida";
-        var gaps = pts.Count - valid.Count;
-        var p95 = valid[(int)Math.Min(valid.Count - 1, Math.Ceiling(valid.Count * 0.95) - 1)];
-        return $"mín {valid[0]:0.#} · mediana {valid[valid.Count / 2]:0.#} · p95 {p95:0.#} · máx {valid[^1]:0.#} {unit} · {valid.Count} válidas" + (gaps > 0 ? $" · {gaps} sem dados" : "");
+        var (label, brush) = (r.Request.Toggle.Label, r.Request.Toggle.Brush);
+        if (r.Stats is not { } s) return new(label, brush, "—", "—", "—", "—", r.Request.Series is null ? "sem sensor escolhido" : "sem dados no período");
+        string F(double v) => r.Request.Unit == "RPM" ? $"{v:N0}" : r.Request.Unit == "%" ? $"{v:0}%" : $"{v:0.0}°";
+        return new(label, brush, F(s.Min), F(s.Median), F(s.P95), F(s.Max), s.MissingSeconds < 60 ? "" : $"{Duration(s.MissingSeconds)} sem dados");
     }
+
+    private static string Duration(long seconds) => seconds < 3600 ? $"{seconds / 60} min" : $"{seconds / 3600} h {seconds % 3600 / 60:00} min";
 
     /// <summary>CSV com cabeçalho de contexto (perfil, versão, origem dos sensores, limitações). Lacuna = célula vazia, nunca zero.</summary>
     private void ExportHistory()
@@ -179,7 +203,7 @@ public sealed partial class MainViewModel
         var sb = new StringBuilder();
         sb.AppendLine($"# Fan & LED Control · exportação de histórico · {DateTimeOffset.Now:dd/MM/yyyy HH:mm:ss zzz}");
         sb.AppendLine($"# Perfil ativo: {_host.Profile.Name} v{_host.Profile.Version} · elevado: {(_host.Elevated ? "sim" : "não")}");
-        sb.AppendLine("# Limitações: modo simulação, nenhum comando enviado ao hardware; células vazias = sem dados (nunca zero); horários em UTC.");
+        sb.AppendLine("# Saída (%) = velocidade calculada pelo perfil; células vazias = sem dados (nunca zero); horários em UTC.");
         foreach (var b in _host.Settings.Bindings.Where(b => b.SensorId is not null))
         {
             var d = _host.Registry.Descriptor(b.SensorId!);

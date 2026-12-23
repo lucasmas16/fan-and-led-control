@@ -26,13 +26,16 @@ public sealed record ChartEvent(double X, string Text);
 /// </summary>
 public sealed class TimeChart : FrameworkElement
 {
-    private const double PadLeft = 46, PadRight = 12, PadTop = 22, PadBottom = 22;
+    private const double PadLeft = 44, PadRight = 12, PadTop = 22, PadBottom = 22;
 
     public static readonly DependencyProperty SeriesProperty = Reg(nameof(Series), typeof(IReadOnlyList<ChartSeries>), null);
     public static readonly DependencyProperty EventsProperty = Reg(nameof(Events), typeof(IReadOnlyList<ChartEvent>), null);
     public static readonly DependencyProperty WindowSecondsProperty = Reg(nameof(WindowSeconds), typeof(double), 600.0);
     public static readonly DependencyProperty EndTimeProperty = Reg(nameof(EndTime), typeof(DateTimeOffset?), null);
     public static readonly DependencyProperty UnitProperty = Reg(nameof(Unit), typeof(string), "");
+    public static readonly DependencyProperty ValueUnitProperty = Reg(nameof(ValueUnit), typeof(string), "");
+    /// <summary>Unidade mostrada só na leitura sob o cursor (o eixo fica limpo quando a unidade já está no título).</summary>
+    public string ValueUnit { get => (string)GetValue(ValueUnitProperty); set => SetValue(ValueUnitProperty, value); }
     public static readonly DependencyProperty TitleProperty = Reg(nameof(Title), typeof(string), "");
     public static readonly DependencyProperty YMinProperty = Reg(nameof(YMin), typeof(double), double.NaN);
     public static readonly DependencyProperty YMaxProperty = Reg(nameof(YMax), typeof(double), double.NaN);
@@ -56,11 +59,14 @@ public sealed class TimeChart : FrameworkElement
     public bool ShowLegend { get => (bool)GetValue(ShowLegendProperty); set => SetValue(ShowLegendProperty, value); }
     public bool Compact { get => (bool)GetValue(CompactProperty); set => SetValue(CompactProperty, value); }
 
-    private static readonly Brush GridBrush = Frozen(Color.FromRgb(0x2A, 0x31, 0x3C));
-    private static readonly Brush LabelBrush = Frozen(Color.FromRgb(0x8A, 0x94, 0xA6));
+    private static readonly Brush GridBrush = Frozen(Color.FromRgb(0x24, 0x2B, 0x36));
+    private static readonly Brush LabelBrush = Frozen(Color.FromRgb(0x9A, 0xA6, 0xB8));
     private static readonly Brush TextBrush = Frozen(Color.FromRgb(0xE6, 0xEA, 0xF0));
     private static readonly Brush EventBrush = Frozen(Color.FromArgb(0xB0, 0xF2, 0xB1, 0x3A));
     private static readonly Brush CursorBrush = Frozen(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF));
+
+    private static readonly Pen EventPen = FrozenPen(Color.FromArgb(0x38, 0xF2, 0xB1, 0x3A));
+    private static Pen FrozenPen(Color c) { var p = new Pen(Frozen(c), 1); p.Freeze(); return p; }
 
     private double _lo, _hi;
     private double? _cursorX;
@@ -103,7 +109,7 @@ public sealed class TimeChart : FrameworkElement
         {
             var y = Y(v);
             dc.DrawLine(gridPen, new Point(r.Left, y), new Point(r.Right, y));
-            Text(dc, $"{v:0.##} {Unit}".Trim(), new Point(2, y - 7), LabelBrush, dpi, 10);
+            Text(dc, $"{(Math.Abs(v) >= 1000 ? v.ToString("N0") : v.ToString("0.##"))} {Unit}".Trim(), new Point(0, y - 8), LabelBrush, dpi, 11);
         }
 
         var ticks = Compact ? 5 : 6;
@@ -113,7 +119,7 @@ public sealed class TimeChart : FrameworkElement
             var x = X(sec);
             dc.DrawLine(gridPen, new Point(x, r.Top), new Point(x, r.Bottom));
             var label = TimeLabel(sec);
-            var ft = Format(label, LabelBrush, dpi, 10);
+            var ft = Format(label, LabelBrush, dpi, 11);
             var lx = Math.Clamp(x - ft.Width / 2, r.Left - 20, ActualWidth - ft.Width);
             dc.DrawText(ft, new Point(lx, r.Bottom + 4));
         }
@@ -121,11 +127,14 @@ public sealed class TimeChart : FrameworkElement
         if (!string.IsNullOrEmpty(Title) && !Compact) Text(dc, Title, new Point(r.Left, 2), TextBrush, dpi, 12, true);
 
         dc.PushClip(new RectangleGeometry(new Rect(r.Left - 1, r.Top - 4, r.Width + 2, r.Height + 8)));
+        var lastEvent = double.NegativeInfinity;
         foreach (var ev in Events ?? [])
         {
             if (ev.X < -WindowSeconds || ev.X > 0) continue;
             var x = X(ev.X);
-            dc.DrawLine(new Pen(EventBrush, 1) { DashStyle = DashStyles.Dash }, new Point(x, r.Top), new Point(x, r.Bottom));
+            if (x - lastEvent < 8) continue; // acontecimentos colados viram um marcador só; o texto de todos aparece sob o cursor
+            lastEvent = x;
+            dc.DrawLine(EventPen, new Point(x, r.Top), new Point(x, r.Bottom));
             var tri = new StreamGeometry();
             using (var c = tri.Open()) { c.BeginFigure(new Point(x - 4, r.Top), true, true); c.LineTo(new Point(x + 4, r.Top), true, false); c.LineTo(new Point(x, r.Top + 6), true, false); }
             dc.DrawGeometry(EventBrush, null, tri);
@@ -211,12 +220,12 @@ public sealed class TimeChart : FrameworkElement
             ChartPoint? best = null;
             foreach (var pt in s.Points)
                 if (best is null || Math.Abs(pt.X - sec) < Math.Abs(best.Value.X - sec)) best = pt;
-            var tol = Math.Max(2, WindowSeconds / 300);
-            var unit = string.IsNullOrEmpty(s.Unit) ? Unit : s.Unit;
+            var tol = Math.Max(2, WindowSeconds / 200);
+            var unit = !string.IsNullOrEmpty(s.Unit) ? s.Unit : string.IsNullOrEmpty(Unit) ? ValueUnit : Unit;
             lines.Add(best is { Y: double v } b && Math.Abs(b.X - sec) <= tol ? $"{s.Label}: {v:0.#} {unit}" : $"{s.Label}: sem dados");
         }
-        var tolEv = WindowSeconds / r.Width * 6;
-        foreach (var ev in (Events ?? []).Where(ev => Math.Abs(ev.X - sec) <= tolEv)) lines.Add("⚑ " + ev.Text);
+        var tolEv = WindowSeconds / r.Width * 8;
+        foreach (var ev in (Events ?? []).Where(ev => Math.Abs(ev.X - sec) <= tolEv).Take(8)) lines.Add("⚑ " + ev.Text);
         ToolTip = string.Join(Environment.NewLine, lines);
         InvalidateVisual();
     }

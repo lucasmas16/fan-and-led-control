@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using FanLed.Control;
 using FanLed.Desktop.Infrastructure;
 using FanLed.Desktop.Services;
 using FanLed.Domain;
@@ -13,7 +14,7 @@ public static class Palette
     public static readonly Brush Stale = Freeze(new SolidColorBrush(Color.FromRgb(0x7A, 0x84, 0x94)));
     public static readonly Brush Bad = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0x57, 0x4F)));
     public static readonly Brush Text = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xEA, 0xF0)));
-    public static readonly Brush Dim = Freeze(new SolidColorBrush(Color.FromRgb(0x8A, 0x94, 0xA6)));
+    public static readonly Brush Dim = Freeze(new SolidColorBrush(Color.FromRgb(0x9A, 0xA6, 0xB8)));
 
     public static readonly Brush Accent = Freeze(new SolidColorBrush(Color.FromRgb(0x4F, 0xC3, 0xF7)));
 
@@ -35,7 +36,7 @@ public static class Palette
     private static readonly Brush RoleIGpu = Freeze(new SolidColorBrush(Color.FromRgb(0x90, 0xA4, 0xAE)));
     private static readonly Brush RoleRam1 = Freeze(new SolidColorBrush(Color.FromRgb(0x42, 0xA5, 0xF5)));
     private static readonly Brush RoleRam2 = Freeze(new SolidColorBrush(Color.FromRgb(0x26, 0xC6, 0xDA)));
-    private static readonly Brush RoleVrm = Freeze(new SolidColorBrush(Color.FromRgb(0xAB, 0x47, 0xBC)));
+    private static readonly Brush RoleVrm = Freeze(new SolidColorBrush(Color.FromRgb(0xC0, 0x6C, 0xD0)));
 
     public static Geometry? IconFor(ThermalRole role) => System.Windows.Application.Current?.TryFindResource(role switch
     {
@@ -132,7 +133,7 @@ public sealed class RoleRowViewModel(ThermalRole role) : ObservableObject
         if (shown is double v)
         {
             _peak = _peak is null ? v : Math.Max(_peak.Value, v);
-            ValueText = Unit == "RPM" ? $"{v:0}" : $"{v:0.0}";
+            ValueText = Unit == "RPM" ? $"{v:N0}" : $"{v:0.0}";
             // Valor em destaque quando a curva do componente pede muita ventilação (não é "defeito").
             ValueBrush = critical || demand >= 90 ? Palette.Bad : demand >= 70 ? Palette.Unverified : Palette.Text;
         }
@@ -141,7 +142,7 @@ public sealed class RoleRowViewModel(ThermalRole role) : ObservableObject
             ValueText = r.Quality == SensorQuality.Stale && r.Value is double old ? $"{old:0.0}" : "—";
             ValueBrush = Palette.Dim;
         }
-        PeakText = _peak is double p ? (Unit == "RPM" ? $"pico {p:0}" : $"pico {p:0.0}") : "";
+        PeakText = _peak is double p ? (Unit == "RPM" ? $"pico {p:N0}" : $"pico {p:0.0}") : "";
         QualityBrush = Palette.For(r.Quality);
         QualityText = Palette.Label(r.Quality);
 
@@ -157,6 +158,14 @@ public sealed class RoleRowViewModel(ThermalRole role) : ObservableObject
         if (demand is double dd) lines.Add($"Demanda da curva: {dd:0}%");
         if (r.Reason is not null) lines.Add(r.Reason);
         Tooltip = string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>O serviço ainda está iniciando: falta de leitura aqui não é defeito do sensor.</summary>
+    public void ShowWaiting()
+    {
+        QualityBrush = Palette.Stale;
+        QualityText = "aguardando";
+        Tooltip = $"{Name}: aguardando o serviço de controle iniciar";
     }
 
     public void ResetPeak() { _peak = null; PeakText = ""; }
@@ -197,7 +206,7 @@ public sealed class GroupRowViewModel(string id, string name) : ObservableObject
         RpmText = tachs.Count == 0 ? "RPM não mapeado"
             : rpm is not double r ? "RPM não disponível"
             : tachs.Count == 1 ? $"{r:N0} RPM"
-            : valid.Count == tachs.Count ? $"≈{r:N0} RPM ({tachs.Count} tach)" : $"≈{r:N0} RPM ({valid.Count} de {tachs.Count} tach)";
+            : valid.Count == tachs.Count ? $"{r:N0} RPM (média)" : $"{r:N0} RPM ({valid.Count} de {tachs.Count})";
         (ConnectionText, ConnectionBrush) = c?.State switch
         {
             Storage.MappingState.Confirmed => ("confirmado", Palette.Ok),
@@ -206,30 +215,46 @@ public sealed class GroupRowViewModel(string id, string name) : ObservableObject
         };
     }
 
-    public void Update(ControlDecision d, ThermalColorMapper? colors)
+    /// <summary>
+    /// Com o serviço no controle, mostra a velocidade realmente aplicada; sem ele, o que a curva pediria.
+    /// </summary>
+    public void Update(ControlDecision d, ThermalColorMapper? colors, ControlServiceStatus? service)
     {
         Explanation = d.Explain();
         if (d.Mode == GroupMode.MonitorOnly)
         {
             Output = 0;
-            OutputText = "firmware";
-            Detail = "somente monitoramento";
+            OutputText = "BIOS";
+            Detail = "a BIOS mantém o controle";
             return;
         }
-        Output = d.Output ?? 0;
-        OutputText = d.Output is double o ? $"{o:0}%" : "—";
-        Detail = d.CriticalOverride ? "OVERRIDE CRÍTICO"
-            : d.FallbackActive ? "fallback (sensor crítico ausente)"
-            : d.DominantName is not null ? $"dominante: {d.DominantName}" : "";
-        BarBrush = d.CriticalOverride || d.FallbackActive ? Palette.Bad
-            : colors is not null ? Palette.FromRgb(colors.ColorAt(d.Output)) : Palette.Ok;
+        var channels = service?.Channels.Where(c => string.Equals(c.Group, d.GroupId, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
+        var applied = channels.Where(c => c.State == ChannelState.Controlled && c.Commanded is not null).Select(c => c.Commanded!.Value).ToList();
+        var faulted = channels.Any(c => c.State == ChannelState.Faulted);
+        var shown = applied.Count > 0 ? applied.Max() : d.Output;
+        Output = shown ?? 0;
+        OutputText = shown is double o ? $"{o:0}%" : "—";
+        var asks = d.CriticalOverride ? "temperatura crítica"
+            : d.FallbackActive ? "sensor ausente: ventilação de segurança"
+            : d.DominantName is not null ? $"{d.DominantName.Split(' ')[0]} pede {d.Aggregated:0}%" : "";
+        Detail = faulted ? "falha: voltou para a BIOS" : applied.Count > 0 ? asks : (asks.Length > 0 ? asks + " · " : "") + "BIOS no controle";
+        BarBrush = faulted || d.CriticalOverride || d.FallbackActive ? Palette.Bad
+            : applied.Count == 0 ? Palette.Stale
+            : colors is not null ? Palette.FromRgb(colors.PaletteAt(shown)) : Palette.Ok;
     }
 }
 
 public sealed class ProviderRowViewModel(ProviderInfo info)
 {
     public string Name { get; } = info.Name;
-    public string State { get; } = info.State.ToString();
+    public string State { get; } = info.State switch
+    {
+        Contracts.ProviderState.Ready => "funcionando",
+        Contracts.ProviderState.Degraded => "com restrições",
+        _ => "sem leitura",
+    };
+    /// <summary>Estado original, para saber se a linha mudou.</summary>
+    public Contracts.ProviderState Raw { get; } = info.State;
     public string Message { get; } = info.Message;
     public Brush Brush { get; } = info.State switch
     {

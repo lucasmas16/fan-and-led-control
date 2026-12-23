@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media;
+using FanLed.Control;
 using FanLed.Desktop.Controls;
 using FanLed.Desktop.Infrastructure;
 using FanLed.Desktop.Services;
@@ -26,7 +27,18 @@ public sealed class CompactCell : ObservableObject
 public sealed class LiveViewModel : ObservableObject
 {
     private readonly MonitoringHost _host;
-    private readonly Dictionary<ThermalRole, Queue<(DateTimeOffset t, double? v)>> _buffers = [];
+    /// <summary>Linhas do gráfico do widget. A RAM é o módulo mais quente a cada segundo.</summary>
+    private sealed record ChartLine(string Label, ThermalRole[] Roles, Brush Brush)
+    {
+        public Queue<(DateTimeOffset t, double? v)> Points { get; } = new();
+    }
+    private readonly ChartLine[] _lines =
+    [
+        new("CPU", [ThermalRole.Cpu], Palette.ForRole(ThermalRole.Cpu)),
+        new("GPU", [ThermalRole.Gpu], Palette.ForRole(ThermalRole.Gpu)),
+        new("RAM", [ThermalRole.Ram1, ThermalRole.Ram2], Palette.ForRole(ThermalRole.Ram1)),
+        new("VRM", [ThermalRole.VrmMos], Palette.ForRole(ThermalRole.VrmMos)),
+    ];
     private string _dominantText = "Aguardando leituras…";
     private string _demandReason = "";
     private double _demandValue;
@@ -53,10 +65,7 @@ public sealed class LiveViewModel : ObservableObject
     {
         _host = host;
         foreach (var role in ThermalRoles.Temperatures)
-        {
             Rows.Add(new RoleRowViewModel(role));
-            _buffers[role] = new Queue<(DateTimeOffset, double?)>();
-        }
         Pump = new RoleRowViewModel(ThermalRole.Pump);
         Cells.Add(new CompactCell { Label = "CPU", Roles = [ThermalRole.Cpu] });
         Cells.Add(new CompactCell { Label = "GPU", Roles = [ThermalRole.Gpu] });
@@ -98,6 +107,62 @@ public sealed class LiveViewModel : ObservableObject
     public IReadOnlyList<ChartSeries> ChartSeries { get => _chartSeries; private set => Set(ref _chartSeries, value); }
     public string MachineSummary { get => _machineSummary; private set => Set(ref _machineSummary, value); }
     public HostState? State { get; private set; }
+
+    // ---------- Controle real (serviço) ----------
+    private ControlServiceStatus? _control;
+    private string _controlText = "Verificando o serviço…", _controlDetail = "";
+    private Brush _controlBrush = Palette.Stale;
+    /// <summary>Último estado informado pelo serviço; null = serviço não respondeu.</summary>
+    public ControlServiceStatus? Control { get => _control; private set => Set(ref _control, value); }
+    /// <summary>Quem está mandando nas ventoinhas agora, em uma frase curta.</summary>
+    public string ControlText { get => _controlText; private set => Set(ref _controlText, value); }
+    public string ControlDetail { get => _controlDetail; private set => Set(ref _controlDetail, value); }
+    public Brush ControlBrush { get => _controlBrush; private set => Set(ref _controlBrush, value); }
+    private bool _controlProblem;
+
+    /// <summary>O serviço está instalado e ainda iniciando.</summary>
+    public bool WaitingService { get; private set; }
+
+    public void SetControl(ControlServiceStatus? s, bool waiting = false)
+    {
+        Control = s;
+        WaitingService = waiting && s is null;
+        if (WaitingService)
+        {
+            _controlProblem = false;
+            (ControlText, ControlBrush) = ("Conectando ao serviço…", Palette.Unverified);
+            ControlDetail = "O serviço de controle está iniciando. As leituras aparecem em instantes.";
+            DemandReason = "";
+            return;
+        }
+        var controlled = s?.Channels.Count(c => c.State == ChannelState.Controlled) ?? 0;
+        var faulted = s?.Channels.Where(c => c.State == ChannelState.Faulted).Select(c => c.Header.Split(' ')[0]).ToList() ?? [];
+        var lights = s is null ? "" : s.LightingEnabled ? s.LightingMessage is { } m ? $"luzes: {m}" : "luzes pelo serviço" : "luzes com o efeito da placa";
+        var stuck = s?.LastCycleAt is DateTimeOffset t && DateTimeOffset.Now - t > TimeSpan.FromSeconds(8);
+        _controlProblem = s is null || stuck || faulted.Count > 0;
+        (ControlText, ControlBrush) = s switch
+        {
+            null => ("Serviço parado · BIOS no controle", Palette.Bad),
+            _ when stuck => ("Serviço travado", Palette.Bad),
+            _ when faulted.Count > 0 => ($"Falha em {string.Join(", ", faulted)}", Palette.Bad),
+            { ControlEnabled: false } => ("Ventoinhas com a BIOS", Palette.Stale),
+            _ when controlled > 0 => ("Controlando as ventoinhas", Palette.Ok),
+            _ => ("Aguardando para assumir as ventoinhas", Palette.Unverified),
+        };
+        ControlDetail = s switch
+        {
+            null => "O serviço de controle não respondeu. A BIOS cuida das ventoinhas até ele voltar.",
+            _ when stuck => "O ciclo de controle parou de responder. Reinicie o serviço.",
+            _ when faulted.Count > 0 => "Esses conectores voltaram para a BIOS por segurança. Veja em Configurações.",
+            _ => $"{controlled} de {s.Channels.Count} conectores sob controle · {lights}",
+        };
+        if (s?.OtherFanSoftware is { Count: > 0 } other)
+        {
+            _controlProblem = true;
+            ControlDetail = $"{string.Join(", ", other)} está aberto e pode disputar as ventoinhas. Feche esse programa.";
+            ControlBrush = Palette.Unverified;
+        }
+    }
     public bool Elevated => _host.Elevated;
 
     // ---------- Preferências do widget (seção 11) ----------
@@ -126,6 +191,9 @@ public sealed class LiveViewModel : ObservableObject
         WidgetSettingsChanged?.Invoke();
     }
 
+    /// <summary>O widget está na tela: só então o gráfico dele é montado.</summary>
+    public bool WidgetActive { get; set; }
+
     /// <summary>Disparado quando uma preferência do widget muda (o widget reaplica topo/opacidade).</summary>
     public event Action? WidgetSettingsChanged;
 
@@ -142,12 +210,15 @@ public sealed class LiveViewModel : ObservableObject
         if (_host.History is null) return;
         var to = DateTimeOffset.UtcNow;
         var from = to.AddMinutes(-60);
-        foreach (var b in _host.Settings.Bindings.Where(b => b.SensorId is not null && _buffers.ContainsKey(b.Role)))
+        foreach (var line in _lines)
         {
             try
             {
-                var q = _buffers[b.Role];
-                foreach (var p in _host.History.Query(b.SensorId!, from, to)) q.Enqueue((p.Utc, p.Value));
+                var merged = new SortedDictionary<DateTimeOffset, double?>();
+                foreach (var b in _host.Settings.Bindings.Where(b => b.SensorId is not null && line.Roles.Contains(b.Role)))
+                    foreach (var p in _host.History.Query(b.SensorId!, from, to))
+                        merged[p.Utc] = merged.GetValueOrDefault(p.Utc) is double other && !(p.Value > other) ? other : p.Value;
+                foreach (var (t, v) in merged) line.Points.Enqueue((t, v));
             }
             catch { /* histórico é opcional */ }
         }
@@ -170,12 +241,15 @@ public sealed class LiveViewModel : ObservableObject
         {
             var reading = s.Snapshot.Get(row.Role);
             row.Update(reading, _host.Registry, demandByRole.TryGetValue(row.Role, out var dd) ? dd : null, criticalByRole.Contains(row.Role));
+            if (s.WaitingService) row.ShowWaiting();
             if (_tick % 5 == 1 && reading.SensorId is { } sid && _host.Registry.Descriptor(sid) is { } desc) row.Hardware = ShortHardware(desc.HardwareName);
-            var q = _buffers[row.Role];
-            q.Enqueue((s.Snapshot.Utc, row.Current));
-            var cutoff = s.Snapshot.Utc.AddMinutes(-60);
-            while (q.Count > 0 && q.Peek().t < cutoff) q.Dequeue();
         }
+        foreach (var line in _lines)
+        {
+            line.Points.Enqueue((s.Snapshot.Utc, Rows.Where(r => line.Roles.Contains(r.Role)).Max(r => r.Current)));
+            while (line.Points.Count > 0 && line.Points.Peek().t < s.Snapshot.Utc.AddMinutes(-60)) line.Points.Dequeue();
+        }
+        SetControl(s.Control, s.WaitingService);
         Pump.Update(s.Snapshot.Get(ThermalRole.Pump), _host.Registry);
         UpdateCells();
 
@@ -187,7 +261,7 @@ public sealed class LiveViewModel : ObservableObject
             LightStops = s.Profile.Lighting.Stops.ToList();
         }
 
-        ProfileName = $"{s.Profile.Name} v{s.Profile.Version}";
+        ProfileName = s.Profile.Name;
         if (s.Engine is not null)
         {
             if (Groups.Count != s.Engine.Groups.Count || Groups.Select(g => g.Id).Except(s.Engine.Groups.Select(g => g.GroupId)).Any())
@@ -200,7 +274,7 @@ public sealed class LiveViewModel : ObservableObject
             foreach (var g in s.Engine.Groups)
             {
                 var row = Groups.First(x => x.Id == g.GroupId);
-                row.Update(g, _mapper);
+                row.Update(g, _mapper, s.Control);
                 row.UpdateConnection(_host.Settings.Connections.FirstOrDefault(c => c.GroupId == g.GroupId), _host.Registry);
             }
 
@@ -209,18 +283,19 @@ public sealed class LiveViewModel : ObservableObject
             DominantText = top switch
             {
                 null => "Sem demanda calculada",
-                { CriticalOverride: true } => $"OVERRIDE CRÍTICO · {top.GroupName} {top.Output:0}%",
-                { FallbackActive: true } => $"Fallback · {top.GroupName} {top.Output:0}% (sensor crítico ausente)",
+                { CriticalOverride: true } => $"Temperatura crítica · {top.GroupName} {top.Output:0}%",
+                { FallbackActive: true } => $"Sem sensor · {top.GroupName} {top.Output:0}% por segurança",
                 _ => $"Exigindo ventilação: {top.DominantName ?? "—"} · {top.Aggregated:0}%",
             };
-            DemandValue = top?.Aggregated ?? top?.Output ?? 0;
+            // Mesmo número mostrado nos grupos: a maior velocidade em uso (ou a que a curva pediria, sem o serviço).
+            DemandValue = Groups.Where(g => !g.IsPump).Select(g => g.Output).DefaultIfEmpty(0).Max();
             DemandText = top is null ? "—" : $"{DemandValue:0}%";
             DemandReason = top switch
             {
                 null => "sem demanda calculada",
-                { CriticalOverride: true } => "temperatura crítica: override",
-                { FallbackActive: true } => "sensor crítico ausente: fallback",
-                _ => $"{ShortName(top.DominantName)} está determinando a curva",
+                { CriticalOverride: true } => "temperatura crítica: ventilação máxima",
+                { FallbackActive: true } => "sensor ausente: ventilação de segurança",
+                _ => $"{ShortName(top.DominantName)} está pedindo mais ventilação",
             };
             DemandBrush = top is { CriticalOverride: true } or { FallbackActive: true } ? Palette.Bad
                 : _mapper is not null ? Palette.FromRgb(_mapper.PaletteAt(DemandValue)) : Palette.Accent;
@@ -237,24 +312,22 @@ public sealed class LiveViewModel : ObservableObject
             LightingEffect.Static => "cor fixa",
             LightingEffect.Breathing => "respiração",
             LightingEffect.Rainbow => "arco-íris",
-            LightingEffect.PerZone => "por componente",
             _ => s.Profile.Lighting.Mode switch
             {
                 LightingMode.CombinedDemand => "demanda",
                 LightingMode.ComponentTemperature => "temperatura",
-                LightingMode.NormalizedMargin => "margem térmica",
                 _ => "cor fixa",
             },
         });
 
-        if (Providers.Count != s.Providers.Count || Providers.Zip(s.Providers).Any(p => p.First.State != p.Second.State.ToString() || p.First.Message != p.Second.Message))
+        if (Providers.Count != s.Providers.Count || Providers.Zip(s.Providers).Any(p => p.First.Raw != p.Second.State || p.First.Message != p.Second.Message))
         {
             Providers.Clear();
             foreach (var p in s.Providers) Providers.Add(new ProviderRowViewModel(p));
         }
 
         UpdateStatus(s);
-        if (_tick % 2 == 1 || ChartSeries.Count == 0) BuildChart(s.Snapshot.Utc);
+        if (WidgetActive && IsExpanded && ShowChart && (_tick % 2 == 1 || ChartSeries.Count == 0)) BuildChart(s.Snapshot.Utc);
 
         string T(ThermalRole role) => s.Snapshot.Get(role) is { Value: double v } r && r.IsUsable(true) ? $"{v:0}°" : "—";
         var tray = $"CPU {T(ThermalRole.Cpu)} · GPU {T(ThermalRole.Gpu)} · {s.Profile.Name}";
@@ -265,11 +338,18 @@ public sealed class LiveViewModel : ObservableObject
     /// <summary>Avisos distinguem evento térmico, driver/hardware, perfil não aplicado e sensor indisponível (seção 11).</summary>
     private void UpdateStatus(HostState s)
     {
+        if (WaitingService)
+        {
+            StatusKind = "";
+            StatusText = ControlText;
+            HasWarning = false;
+            return;
+        }
         var thermal = s.Engine?.Groups.FirstOrDefault(g => g.CriticalOverride || g.FallbackActive);
         if (thermal is not null)
         {
             StatusKind = "Evento térmico";
-            StatusText = thermal.CriticalOverride ? $"{thermal.GroupName}: temperatura crítica, demanda forçada" : $"{thermal.GroupName}: sensor crítico ausente, fallback";
+            StatusText = thermal.CriticalOverride ? $"{thermal.GroupName}: temperatura crítica, demanda forçada" : $"{thermal.GroupName}: sensor ausente, ventilação de segurança";
             HasWarning = true;
             return;
         }
@@ -297,8 +377,15 @@ public sealed class LiveViewModel : ObservableObject
             HasWarning = true;
             return;
         }
+        if (_controlProblem)
+        {
+            StatusKind = "Controle";
+            StatusText = ControlDetail;
+            HasWarning = true;
+            return;
+        }
         StatusKind = "";
-        StatusText = "Simulação: nenhum comando é enviado ao hardware";
+        StatusText = ControlText;
         HasWarning = false;
     }
 
@@ -316,25 +403,27 @@ public sealed class LiveViewModel : ObservableObject
 
     private void BuildChart(DateTimeOffset now)
     {
+        // Só a janela visível, com no máximo ~300 pontos por linha (máximo de cada intervalo: picos curtos não somem).
+        var window = ChartSeconds;
+        var bucket = Math.Max(1, (long)(window / 300));
         var list = new List<ChartSeries>();
-        void Add(string label, ThermalRole[] roles, Brush brush)
+        foreach (var line in _lines.Where(l => l.Roles.Any(r => W.VisibleRoles.Contains(r))))
         {
-            if (!roles.Any(r => W.VisibleRoles.Contains(r))) return;
-            var qs = roles.Select(r => _buffers[r].ToArray()).ToList();
-            var pts = new List<ChartPoint>(qs[0].Length);
-            for (int i = 0; i < qs[0].Length; i++)
+            var pts = new List<ChartPoint>();
+            long key = long.MinValue;
+            DateTimeOffset? previous = null;
+            foreach (var (t, v) in line.Points)
             {
-                double? v = null;
-                foreach (var q in qs)
-                    if (i < q.Length && q[i].v is double x) v = v is null ? x : Math.Max(v.Value, x);
-                pts.Add(new ChartPoint((qs[0][i].t - now).TotalSeconds, v));
+                var x = (t - now).TotalSeconds;
+                if (x < -window - bucket) continue;
+                if (previous is DateTimeOffset p && (t - p).TotalSeconds > 5) pts.Add(new ChartPoint((p - now).TotalSeconds + 1, null));
+                previous = t;
+                var k = t.ToUnixTimeSeconds() / bucket;
+                if (k == key && pts.Count > 0) { if (v is double nv && !(pts[^1].Y >= nv)) pts[^1] = pts[^1] with { Y = nv }; }
+                else { pts.Add(new ChartPoint(x, v)); key = k; }
             }
-            if (pts.Any(p => p.Y is not null)) list.Add(new ChartSeries(label, brush, pts, "°C"));
+            if (pts.Any(p => p.Y is not null)) list.Add(new ChartSeries(line.Label, line.Brush, pts, "°C"));
         }
-        Add("CPU", [ThermalRole.Cpu], Palette.ForRole(ThermalRole.Cpu));
-        Add("GPU", [ThermalRole.Gpu], Palette.ForRole(ThermalRole.Gpu));
-        Add("RAM", [ThermalRole.Ram1, ThermalRole.Ram2], Palette.ForRole(ThermalRole.Ram1));
-        Add("VRM", [ThermalRole.VrmMos], Palette.ForRole(ThermalRole.VrmMos));
         ChartSeries = list;
     }
 

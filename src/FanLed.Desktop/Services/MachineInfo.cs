@@ -21,7 +21,7 @@ public static class MachineInfo
         catch { return null; }
     }
 
-    /// <summary>Inicia com o Windows (sessão do usuário). Sem elevação: CPU/placa/RAM exigem "Reiniciar como administrador".</summary>
+    /// <summary>Abre com o Windows, na sessão do usuário e sem administrador: as leituras vêm do serviço.</summary>
     public static bool StartWithWindows
     {
         get
@@ -36,7 +36,7 @@ public static class MachineInfo
         set
         {
             using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue(RunValue, $"\"{Environment.ProcessPath}\"");
+            if (value) k.SetValue(RunValue, $"\"{Environment.ProcessPath}\" --autostart");
             else k.DeleteValue(RunValue, throwOnMissingValue: false);
         }
     }

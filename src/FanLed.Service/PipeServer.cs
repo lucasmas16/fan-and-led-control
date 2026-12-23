@@ -18,6 +18,7 @@ public sealed class PipeServer(ControlLoop loop, ServiceLog log) : IDisposable
     private Task? _task;
 
     private const int Instances = 2;
+    private static readonly TimeSpan ExchangeLimit = TimeSpan.FromSeconds(2);
 
     public void Start() => _task = Task.WhenAll(Enumerable.Range(0, Instances).Select(_ => Task.Run(() => RunAsync(_cts.Token))));
 
@@ -41,21 +42,21 @@ public sealed class PipeServer(ControlLoop loop, ServiceLog log) : IDisposable
                 await pipe.WaitForConnectionAsync(ct);
                 using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
                 using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
-                var readTask = reader.ReadLineAsync(ct).AsTask();
-                if (await Task.WhenAny(readTask, Task.Delay(2000, ct)) != readTask) continue;
-                var line = await readTask;
+                // Um cliente que não escreve ou não lê não pode prender uma das duas instâncias.
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                limit.CancelAfter(ExchangeLimit);
+                var line = await reader.ReadLineAsync(limit.Token);
                 ControlRequest request;
                 try { request = JsonSerializer.Deserialize<ControlRequest>(line ?? "", ControlProtocol.Json) ?? new(ControlRequestKind.Status); }
                 catch { request = new(ControlRequestKind.Status); }
-                if (request.Command == ControlRequestKind.Sensors)
-                {
-                    await writer.WriteLineAsync(JsonSerializer.Serialize(loop.Feed(), ControlProtocol.Json));
-                    continue;
-                }
-                if (request.Command != ControlRequestKind.Status) loop.Handle(request);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(loop.Status(), ControlProtocol.Json));
+                if (request.Command is not (ControlRequestKind.Sensors or ControlRequestKind.Status)) loop.Handle(request);
+                var reply = request.Command == ControlRequestKind.Sensors
+                    ? JsonSerializer.Serialize(loop.Feed(request.KnownDescriptors), ControlProtocol.Json)
+                    : JsonSerializer.Serialize(loop.Status(), ControlProtocol.Json);
+                limit.CancelAfter(ExchangeLimit);
+                await writer.WriteLineAsync(reply.AsMemory(), limit.Token);
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) { if (ct.IsCancellationRequested) break; }
             catch (Exception ex) { log.Write("Pipe: " + ex.Message); await Task.Delay(500, CancellationToken.None); }
         }
     }

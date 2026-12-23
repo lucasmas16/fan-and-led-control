@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using FanLed.Control;
 using FanLed.Desktop.Infrastructure;
 using FanLed.Desktop.Services;
@@ -20,15 +21,17 @@ public sealed class ControlGroupToggle(MainViewModel owner, string id, string la
     public bool On { get => _on; set { if (Set(ref _on, value)) owner.OnControlGroupToggled(); } }
 }
 
-/// <summary>Configurações → Controle real (fase 3): estado do serviço, chave geral, grupos e devolução ao firmware.</summary>
+/// <summary>Conector de ventoinha visto pelo serviço.</summary>
+public sealed record ChannelRow(string Header, string Group, string State, Brush Brush, string Speed, string Rpm, string Reason);
+
+/// <summary>Controle real: estado do serviço, chaves de ventoinhas e luzes, grupos e devolução à BIOS.</summary>
 public sealed partial class MainViewModel
 {
     private ControlConfig _controlConfig = ControlClient.LoadConfig();
-    private ControlServiceStatus? _controlStatus;
-    private bool _controlPolling;
+    private ControlServiceStatus? _controlStatus => Live.Control;
     private ICommand? _releaseAllCommand, _resetFaultsCommand, _soakReportCommand;
 
-    public ObservableCollection<string> ControlChannelLines { get; } = [];
+    public ObservableCollection<ChannelRow> ControlChannels { get; } = [];
 
     public IReadOnlyList<ControlGroupToggle> ControlGroups => _controlGroups ??= BuildControlGroups();
     private List<ControlGroupToggle>? _controlGroups;
@@ -39,7 +42,7 @@ public sealed partial class MainViewModel
             var headers = string.Join(", ", g.Select(c => ControlSupervisor.HeaderKey(c) + (c.ExternalOwner is null ? ""
                 : _controlConfig.ReleasedByExternalOwner.Contains(ControlSupervisor.HeaderKey(c), StringComparer.OrdinalIgnoreCase) ? " (liberado)"
                 : $" ({c.ExternalOwner} precisa ceder)")));
-            return new ControlGroupToggle(this, g.Key, $"{char.ToUpper(g.Key[0])}{g.Key[1..]} — {headers}", _controlConfig.Groups.Contains(g.Key));
+            return new ControlGroupToggle(this, g.Key, $"{_host.Profile.FindGroup(g.Key)?.Name ?? g.Key} · {headers}", _controlConfig.Groups.Contains(g.Key));
         }).ToList();
 
     public bool ControlEnabled
@@ -54,23 +57,23 @@ public sealed partial class MainViewModel
                 var groups = ControlGroups.Where(g => g.On).Select(g => g.Id).ToList();
                 if (groups.Count == 0)
                 {
-                    MessageBox.Show(Owner!, "Marque ao menos um grupo antes de ligar o controle real.", "Controle real", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(Owner!, "Marque ao menos um grupo de ventoinhas em Configurações antes de ligar o controle.", "Controle das ventoinhas", MessageBoxButton.OK, MessageBoxImage.Information);
                     OnPropertyChanged();
                     return;
                 }
                 var ok = MessageBox.Show(Owner!,
-                    $"O serviço vai aplicar as curvas do perfil ativo em: {string.Join(", ", groups)}.\n\n" +
-                    "Só canais aprovados no ensaio são escritos; a bomba fica com a BIOS. Com CPU ≥ 90 °C os canais vão a 100 %. " +
-                    "Ao parar o serviço, suspender o PC ou em falha, os canais voltam ao modo da BIOS.\n\n" +
-                    "Se o serviço for morto ou o Windows travar, o chip pode manter o último duty até a BIOS reassumir.\n\nLigar o controle real?",
-                    "Controle real", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    $"O serviço vai aplicar as curvas do perfil em uso em: {string.Join(", ", groups)}.\n\n" +
+                    "A bomba fica sempre com a BIOS. Com a CPU em 90 °C ou mais, as ventoinhas vão a 100%. " +
+                    "Se o serviço parar, o PC for suspenso ou houver falha, elas voltam para a BIOS.\n\n" +
+                    "Se o Windows travar, as ventoinhas podem ficar na última velocidade até o PC reiniciar.\n\nLigar o controle das ventoinhas?",
+                    "Controle das ventoinhas", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (ok != MessageBoxResult.Yes) { OnPropertyChanged(); return; }
             }
             _controlConfig.Enabled = value;
             SaveControlConfig();
             // Desligar só as ventoinhas: o serviço relê o control.json e devolve os canais no ciclo seguinte (≤ 1 s).
             // "Devolver tudo ao firmware" (ReleaseAll) também desliga as luzes.
-            if (!value) ControlClient.Send(ControlRequestKind.Reload);
+            if (!value) SendControl(ControlRequestKind.Reload);
             OnPropertyChanged();
         }
     }
@@ -86,16 +89,17 @@ public sealed partial class MainViewModel
             if (value)
             {
                 var ok = MessageBox.Show(Owner!,
-                    "O serviço vai aplicar a cor do perfil ativo (aba Iluminação) em todas as luzes ligadas à placa — placa, A15, " +
-                    "radiador, lateral, base e traseira — como uma cor única. A RAM continua com o efeito dela.\n\n" +
+                    "O serviço vai aplicar a cor do perfil em uso (página Iluminação) em todas as luzes ligadas à placa — placa, A15, " +
+                    "radiador, lateral, base e traseira — e na memória RAM Kingston Fury, como uma cor única. " +
+                    "Se a RAM não responder, ela continua no efeito dela.\n\n" +
                     "Arco-íris e respiração usam o efeito salvo na própria placa. Ao desligar esta opção, parar o serviço, " +
-                    "suspender o PC ou em falha, as luzes voltam ao efeito da placa.\n\nLigar a cor térmica nas luzes?",
+                    "suspender o PC ou em falha, as luzes voltam ao efeito da placa.\n\nLigar o controle das luzes?",
                     "Luzes", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (ok != MessageBoxResult.Yes) { OnPropertyChanged(); return; }
             }
             _controlConfig.LightingEnabled = value;
             SaveControlConfig();
-            ControlClient.Send(ControlRequestKind.Reload);
+            SendControl(ControlRequestKind.Reload);
             OnPropertyChanged();
         }
     }
@@ -104,7 +108,7 @@ public sealed partial class MainViewModel
     {
         null => "Serviço de controle não encontrado: as luzes ficam com o efeito da placa.",
         { LightingMessage: null } => "O serviço instalado não controla luzes (precisa da versão 1.3.0 ou mais nova).",
-        { } s => (s.LightingEnabled ? "Luzes: " : "") + s.LightingMessage + (s.LightingColorHex is { } hex ? $" ({hex})" : ""),
+        { } s => s.LightingMessage + (s.LightingColorHex is { } hex ? $" ({hex})" : ""),
     };
 
     public void OnControlGroupToggled()
@@ -135,16 +139,16 @@ public sealed partial class MainViewModel
             {
                 var ok = MessageBox.Show(Owner!,
                     $"O serviço passa a controlar também {string.Join(" e ", ExternalHeaders)} (segundo chip, IT87952E).\n\n" +
-                    "Mantenha o Gigabyte Control Center (GCC) fechado: se ele abrir, também escreve nesses headers e os dois disputam " +
-                    "o canal (o app avisa quando o GCC abre). Ao desmarcar, parar o serviço ou em falha, eles voltam à curva automática do chip.\n\n" +
-                    "Liberar esses headers para o serviço?", "Controle real", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    "Mantenha o Gigabyte Control Center (GCC) fechado: se ele abrir, também mexe nesses conectores e os dois disputam " +
+                    "o controle (o app avisa quando o GCC abre). Ao desmarcar, parar o serviço ou em falha, eles voltam à curva automática do chip.\n\n" +
+                    "Liberar esses conectores para o serviço?", "Controle das ventoinhas", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (ok != MessageBoxResult.Yes) { OnPropertyChanged(); return; }
                 foreach (var h in ExternalHeaders)
                     if (!_controlConfig.ReleasedByExternalOwner.Contains(h, StringComparer.OrdinalIgnoreCase)) _controlConfig.ReleasedByExternalOwner.Add(h);
             }
             else _controlConfig.ReleasedByExternalOwner.RemoveAll(h => ExternalHeaders.Contains(h, StringComparer.OrdinalIgnoreCase));
             SaveControlConfig();
-            ControlClient.Send(ControlRequestKind.Reload);
+            SendControl(ControlRequestKind.Reload);
             _controlGroups = null;
             OnPropertyChanged(nameof(ControlGroups));
             OnPropertyChanged();
@@ -154,17 +158,16 @@ public sealed partial class MainViewModel
     private void SaveControlConfig()
     {
         try { ControlClient.SaveConfig(_controlConfig); }
-        catch (Exception ex) { MessageBox.Show(Owner!, "Não foi possível gravar control.json: " + ex.Message, "Controle real"); }
-        RefreshControlStatus();
+        catch (Exception ex) { MessageBox.Show(Owner!, "Não foi possível gravar control.json: " + ex.Message, "Controle das ventoinhas"); }
     }
 
-    public string ControlServiceText => _controlStatus is null
-        ? "Serviço de controle não encontrado. Sem ele nada é escrito no hardware; instale com scripts\\servico.ps1 (administrador)."
+    public string ControlServiceText => Live.WaitingService ? Live.ControlDetail : _controlStatus is null
+        ? "O serviço de controle não respondeu. Sem ele, a BIOS cuida das ventoinhas e das luzes. Para instalar: scripts\\servico.ps1, como administrador."
         : $"Serviço {_controlStatus.ServiceVersion} ativo desde {_controlStatus.StartedAt:dd/MM HH:mm} · {_controlStatus.Message}" +
           (_controlStatus.ProfileName is null ? "" : $" · perfil {_controlStatus.ProfileName}") +
           (_controlStatus.LastCycleAt is DateTimeOffset t && DateTimeOffset.Now - t > TimeSpan.FromSeconds(5) ? " · ATENÇÃO: ciclo parado" : "") +
           (_controlStatus.OtherFanSoftware is { Count: > 0 } other
-              ? $" · ATENÇÃO: {string.Join(", ", other)} aberto — pode reescrever as ventoinhas controladas" : "");
+              ? $" · ATENÇÃO: {string.Join(", ", other)} está aberto e pode disputar as ventoinhas" : "");
 
     public bool ControlServiceOnline => _controlStatus is not null;
 
@@ -174,20 +177,16 @@ public sealed partial class MainViewModel
         _controlConfig.Enabled = false;
         _controlConfig.LightingEnabled = false;
         try { ControlClient.SaveConfig(_controlConfig); } catch { }
-        _controlStatus = ControlClient.Send(ControlRequestKind.ReleaseAll) ?? _controlStatus;
+        SendControl(ControlRequestKind.ReleaseAll);
         OnPropertyChanged(nameof(ControlEnabled));
         OnPropertyChanged(nameof(LightingControlEnabled));
-        ApplyControlStatus();
     });
 
     public ICommand ResetFaultsCommand => _resetFaultsCommand ??= new RelayCommand(() =>
-    {
-        _controlStatus = ControlClient.Send(ControlRequestKind.ResetFaults) ?? _controlStatus;
-        ApplyControlStatus();
-    });
+        SendControl(ControlRequestKind.ResetFaults));
 
     /// <summary>
-    /// Soak test (plano, §20): resume as últimas 24 h a partir dos arquivos por minuto e do log que o próprio serviço
+    /// Teste de estabilidade: resume as últimas 24 h a partir dos arquivos por minuto e do log que o próprio serviço
     /// grava, salva em reports e abre no Bloco de Notas.
     /// </summary>
     public ICommand SoakReportCommand => _soakReportCommand ??= new RelayCommand(() =>
@@ -219,35 +218,43 @@ public sealed partial class MainViewModel
         return lines;
     }
 
-    /// <summary>Consulta o serviço fora da thread da interface (chamado no ciclo lento de 2 s).</summary>
-    public void RefreshControlStatus()
+    /// <summary>Envia um pedido ao serviço fora da thread da interface e mostra a resposta quando chegar.</summary>
+    private async void SendControl(ControlRequestKind kind)
     {
-        if (_controlPolling) return;
-        _controlPolling = true;
-        Task.Run(() => ControlClient.Send(ControlRequestKind.Status)).ContinueWith(t =>
-        {
-            _controlPolling = false;
-            _controlStatus = t.Result;
-            ApplyControlStatus();
-        }, TaskScheduler.FromCurrentSynchronizationContext());
+        if (await Task.Run(() => ControlClient.Send(kind)) is not { } status) return;
+        Live.SetControl(status);
+        ApplyControlStatus();
     }
 
     private void ApplyControlStatus()
     {
-        ControlChannelLines.Clear();
-        if (_controlStatus is not null)
-            foreach (var c in _controlStatus.Channels.OrderBy(c => c.Group))
+        var rows = (_controlStatus?.Channels ?? []).OrderBy(c => c.Group).Select(c =>
+        {
+            var (state, brush) = c.State switch
             {
-                var state = c.State switch
-                {
-                    ChannelState.Controlled => $"controlado a {c.Commanded:0} %",
-                    ChannelState.Faulted => "DEVOLVIDO POR FALHA",
-                    _ => "BIOS/firmware",
-                };
-                ControlChannelLines.Add($"{c.Header,-22} {c.Group,-9} {state,-22} {(c.Rpm is double r ? $"{r:0} RPM" : "— RPM"),-10} {c.Reason}");
-            }
+                ChannelState.Controlled => ("Controlado", Palette.Ok),
+                ChannelState.Faulted => ("Falha · com a BIOS", Palette.Bad),
+                _ => ("Com a BIOS", Palette.Stale),
+            };
+            return new ChannelRow(c.Header, _host.Profile.FindGroup(c.Group)?.Name ?? c.Group, state, brush,
+                c.State == ChannelState.Controlled ? $"{c.Commanded:0}%" : "—", c.Rpm is double r ? $"{r:N0} RPM" : "—", c.Reason);
+        }).ToList();
+        if (rows.Count != ControlChannels.Count) { ControlChannels.Clear(); foreach (var r in rows) ControlChannels.Add(r); }
+        else for (int i = 0; i < rows.Count; i++) if (ControlChannels[i] != rows[i]) ControlChannels[i] = rows[i];
         OnPropertyChanged(nameof(ControlServiceText));
         OnPropertyChanged(nameof(ControlServiceOnline));
         OnPropertyChanged(nameof(LightingServiceText));
+        OnPropertyChanged(nameof(HardwareColorBrush));
+        OnPropertyChanged(nameof(HardwareColorText));
     }
+
+    /// <summary>Cor que o serviço está aplicando agora nas luzes do gabinete.</summary>
+    public Brush HardwareColorBrush => _controlStatus is { LightingEnabled: true, LightingColorHex: { } hex } ? Palette.FromHex(hex) : Palette.Stale;
+    public string HardwareColorText => _controlStatus switch
+    {
+        null => "Sem resposta do serviço",
+        { LightingEnabled: false } => "Controle das luzes desligado",
+        { LightingColorHex: { } hex } => $"No gabinete agora: {hex}",
+        _ => "No gabinete: efeito da placa",
+    };
 }

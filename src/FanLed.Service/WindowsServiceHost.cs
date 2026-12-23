@@ -47,7 +47,7 @@ internal static class WindowsServiceHost
     private static Action<string>? _onPower;
 
     /// <summary>Bloqueia até o SCM parar o serviço. <paramref name="run"/> recebe o sinal de parada e o callback de energia.</summary>
-    public static bool Run(Func<ManualResetEventSlim, Action<Action<string>>, int> run)
+    public static bool Run(Func<ManualResetEventSlim, Action<Action<string>>, int> run, Action<Exception> onError)
     {
         _main = (_, _) =>
         {
@@ -60,7 +60,11 @@ internal static class WindowsServiceHost
                 Report(SERVICE_RUNNING, 0, 0);
                 code = run(Stop, cb => _onPower = cb);
             }
-            catch { code = 1; }
+            catch (Exception ex)
+            {
+                code = 1;
+                try { onError(ex); } catch { }
+            }
             Report(SERVICE_STOPPED, code, 0);
         };
         var table = new[]

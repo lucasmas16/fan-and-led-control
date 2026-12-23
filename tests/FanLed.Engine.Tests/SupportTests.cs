@@ -189,20 +189,30 @@ public class LightingTests
     }
 
     [Fact]
-    public void Normalized_margin_picks_component_closest_to_its_limit()
+    public void Profiles_with_retired_modes_still_open_in_the_equivalent_mode()
     {
-        var s = DefaultProfiles.DefaultLighting();
-        s.Mode = LightingMode.NormalizedMargin;
-        var m = new ThermalColorMapper(s);
-        var snap = ThermalSnapshot.FromValues(TimeSpan.Zero, new Dictionary<ThermalRole, double?>
-        {
-            [ThermalRole.Cpu] = 65,   // (65-40)/50 = 0.5
-            [ThermalRole.Ram1] = 63,  // (63-35)/35 = 0.8
-        });
-        var (pos, src) = m.ResolvePosition(null, snap, true);
-        Assert.Equal(80, pos!.Value, 6);
-        Assert.Contains("RAM 1", src);
+        var json = System.Text.Json.JsonSerializer.Serialize(DefaultProfiles.Balanced(), FanLed.Storage.Json.Options)
+            .Replace("\"Effect\": \"Thermal\"", "\"Effect\": \"PerZone\", \"Zones\": [{ \"Id\": \"gpu\", \"SourceRole\": \"Gpu\" }]")
+            .Replace("\"Mode\": \"CombinedDemand\"", "\"Mode\": \"NormalizedMargin\"")
+            .Replace("\"MinDemand\"", "\"Aggregation\": \"WeightedAverage\", \"Weights\": { \"cpu\": 1 }, \"MinDemand\"");
+        Assert.Contains("PerZone", json);
+        Assert.Contains("NormalizedMargin", json);
+        Assert.Contains("WeightedAverage", json);
+
+        var p = System.Text.Json.JsonSerializer.Deserialize<Profile>(json, FanLed.Storage.Json.Options)!;
+        Assert.Equal(LightingEffect.Thermal, p.Lighting.Effect);
+        Assert.Equal(LightingMode.ComponentTemperature, p.Lighting.Mode);
+        Assert.True(ProfileValidator.Validate(p).IsValid);
+        Assert.Equal(DefaultProfiles.Balanced().Groups.Count, p.Groups.Count);
+        Assert.DoesNotContain("PerZone", System.Text.Json.JsonSerializer.Serialize(p, FanLed.Storage.Json.Options));
     }
+
+    [Theory]
+    [InlineData("\"Inventado\"")]
+    [InlineData("7")]
+    public void Unknown_lighting_modes_are_still_refused(string value) =>
+        Assert.Throws<System.Text.Json.JsonException>(() =>
+            System.Text.Json.JsonSerializer.Deserialize<LightingSettings>($"{{ \"Mode\": {value} }}", FanLed.Storage.Json.Options));
 }
 
 public class QualificationPolicyTests

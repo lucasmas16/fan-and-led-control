@@ -1,7 +1,3 @@
-using System.IO;
-using System.IO.Pipes;
-using System.Text;
-using System.Text.Json;
 using FanLed.Contracts;
 using FanLed.Control;
 using FanLed.Domain;
@@ -15,7 +11,7 @@ namespace FanLed.Desktop.Services;
 public sealed class ServiceSensorProvider : ISensorProvider
 {
     private const int TimeoutMs = 800;
-    private IReadOnlyList<SensorDescriptor> _descriptors = [];
+    private int _known;
 
     public string ProviderId => "servico";
     public string DisplayName => "Serviço de controle";
@@ -24,8 +20,22 @@ public sealed class ServiceSensorProvider : ISensorProvider
     /// <summary>Provedores do lado do serviço (LHM, NVML), para a tela de diagnóstico.</summary>
     public IReadOnlyList<FeedProvider> Upstream { get; private set; } = [];
 
+    /// <summary>O serviço reabriu o hardware ou foi reiniciado: a lista de sensores mudou.</summary>
+    public event Action<IReadOnlyList<SensorDescriptor>>? DescriptorsChanged;
+
     /// <summary>O serviço responde ao pedido de leituras (versão 1.4.0 ou mais nova)?</summary>
     public static bool Available() => Request() is { Descriptors.Count: > 0 };
+
+    /// <summary>O serviço está instalado e habilitado neste Windows, mesmo que ainda não responda?</summary>
+    public static bool Installed()
+    {
+        try
+        {
+            using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\FanLedControl");
+            return k?.GetValue("Start") is int start && start != 4; // 4 = desativado
+        }
+        catch { return false; }
+    }
 
     public IReadOnlyList<SensorDescriptor> Start()
     {
@@ -35,18 +45,23 @@ public sealed class ServiceSensorProvider : ISensorProvider
             Status = new(ProviderState.Unavailable, "Serviço de controle não respondeu");
             return [];
         }
-        _descriptors = feed.Descriptors;
+        _known = feed.DescriptorsVersion;
         Update(feed);
-        return _descriptors;
+        return feed.Descriptors;
     }
 
     public IReadOnlyList<SensorSample> Poll(TimeSpan monotonicNow, DateTimeOffset utcNow)
     {
-        var feed = Request();
+        var feed = Request(_known);
         if (feed is null)
         {
             Status = new(ProviderState.Unavailable, "Serviço de controle não respondeu");
             return [];
+        }
+        if (feed.Descriptors.Count > 0 && feed.DescriptorsVersion != _known)
+        {
+            _known = feed.DescriptorsVersion;
+            DescriptorsChanged?.Invoke(feed.Descriptors);
         }
         Update(feed);
         // O relógio monotônico do serviço é de outro processo: a idade de cada amostra é recalculada pelo UTC
@@ -67,22 +82,11 @@ public sealed class ServiceSensorProvider : ISensorProvider
         Status = new(ready ? ProviderState.Ready : ProviderState.Degraded, $"serviço {feed.ServiceVersion} · {summary}");
     }
 
-    private static SensorFeed? Request()
+    private static SensorFeed? Request(int knownDescriptors = 0)
     {
-        try
-        {
-            using var pipe = new NamedPipeClientStream(".", ControlProtocol.PipeName, PipeDirection.InOut, PipeOptions.None);
-            pipe.Connect(TimeoutMs);
-            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
-            using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
-            writer.WriteLine(JsonSerializer.Serialize(new ControlRequest(ControlRequestKind.Sensors), ControlProtocol.Json));
-            var line = reader.ReadLine();
-            if (line is null) return null;
-            // Serviço antigo responde com o estado (sem "Descriptors"): tratado como indisponível.
-            var feed = JsonSerializer.Deserialize<SensorFeed>(line, ControlProtocol.Json);
-            return feed?.Descriptors is null || feed.Samples is null ? null : feed;
-        }
-        catch { return null; }
+        // Serviço antigo responde com o estado (sem "Descriptors"): tratado como indisponível.
+        var feed = ControlClient.Exchange<SensorFeed>(new ControlRequest(ControlRequestKind.Sensors, knownDescriptors), TimeoutMs);
+        return feed?.Descriptors is null || feed.Samples is null ? null : feed;
     }
 
     public void Dispose() { }

@@ -55,6 +55,8 @@ public sealed class ControlSupervisor
     public const double ImplausibleRpm = 4000; // artefato do tach (ex.: devolução em DC) — descartado
     public const int StallCycles = 5;
     public const int MissingTachCycles = 5;
+    /// <summary>RPM impossível por este tempo também conta como tach ausente (o artefato da devolução em DC dura poucos ciclos).</summary>
+    public const int ImplausibleTachCycles = 30;
     public const int ConflictCycles = 3;
     public static readonly TimeSpan MaxEngineAge = TimeSpan.FromSeconds(5);
 
@@ -116,7 +118,7 @@ public sealed class ControlSupervisor
         {
             readings.TryGetValue(c.Def.ControlId, out var r);
             var rpm = r?.Rpm is double v && v >= 0 && v < ImplausibleRpm ? v : (double?)null;
-            c.LastRpm = rpm ?? c.LastRpm;
+            c.LastRpm = rpm;
             c.LastDutyRead = r?.DutyRead;
 
             if (c.State == ChannelState.Faulted) continue;
@@ -132,7 +134,7 @@ public sealed class ControlSupervisor
             // Vigias sobre o comando do ciclo anterior (as leituras são anteriores ao comando deste ciclo).
             if (c.State == ChannelState.Controlled && c.Commanded is double last)
             {
-                if (r?.Rpm is null) { if (++c.MissingTach >= MissingTachCycles) { Release(c, commands, "tach indisponível", ChannelState.Faulted); continue; } }
+                if (rpm is null) { if (++c.MissingTach >= (r?.Rpm is null ? MissingTachCycles : ImplausibleTachCycles)) { Release(c, commands, "tach indisponível", ChannelState.Faulted); continue; } }
                 else c.MissingTach = 0;
 
                 if (rpm is double good && last >= c.Def.MinDuty && good < StallRpm)

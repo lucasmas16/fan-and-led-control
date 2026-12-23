@@ -32,11 +32,13 @@ public sealed record SensorFeed(
     string ServiceVersion,
     IReadOnlyList<SensorDescriptor> Descriptors,
     IReadOnlyList<SensorSample> Samples,
-    IReadOnlyList<FeedProvider> Providers);
+    IReadOnlyList<FeedProvider> Providers,
+    int DescriptorsVersion = 0);
 
 public sealed record FeedProvider(string Id, string Name, string State, string Message);
 
-public sealed record ControlRequest(ControlRequestKind Command);
+/// <param name="KnownDescriptors">Versão da lista de sensores que o app já tem: se for a atual, a resposta traz a lista vazia.</param>
+public sealed record ControlRequest(ControlRequestKind Command, int KnownDescriptors = 0);
 
 public sealed record ControlServiceStatus(
     int ProtocolVersion,
@@ -52,4 +54,5 @@ public sealed record ControlServiceStatus(
     IReadOnlyList<string>? OtherFanSoftware = null,
     bool LightingEnabled = false,
     string? LightingMessage = null,
-    string? LightingColorHex = null);
+    string? LightingColorHex = null,
+    int? ProfileVersion = null);

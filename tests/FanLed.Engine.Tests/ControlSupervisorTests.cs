@@ -50,6 +50,21 @@ public class ControlSupervisorTests
     }
 
     [Fact]
+    public void Tach_stuck_on_impossible_rpm_returns_channel_to_firmware()
+    {
+        var s = new ControlSupervisor(On("radiador"));
+        IReadOnlyList<ChannelCommand> cmds = [];
+        for (int i = 1; i <= ControlSupervisor.ImplausibleTachCycles; i++)
+        {
+            cmds = s.Step(TimeSpan.FromSeconds(i), Engine(TimeSpan.FromSeconds(i)), 55, Readings((Radiator, 9000, 50)));
+            Assert.DoesNotContain(cmds, c => c.Duty is null); // artefato passageiro é tolerado
+        }
+        cmds = s.Step(TimeSpan.FromSeconds(40), Engine(TimeSpan.FromSeconds(40)), 55, Readings((Radiator, 9000, 50)));
+        Assert.Contains(cmds, c => c.ControlId == Radiator && c.Duty is null);
+        Assert.Equal(ChannelState.Faulted, s.Status.Single(c => c.ControlId == Radiator).State);
+    }
+
+    [Fact]
     public void External_owner_channel_is_controlled_after_user_confirms_release()
     {
         var cfg = On("traseira");
