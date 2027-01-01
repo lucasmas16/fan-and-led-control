@@ -23,6 +23,10 @@ public sealed class ControlConfig
     public double OverrideCpuCelsius { get; set; } = 90;
     /// <summary>Fase 4: o serviço aplica a cor térmica do perfil nas luzes do gabinete (LampArray da placa).</summary>
     public bool LightingEnabled { get; set; }
+    /// <summary>O teclado Logitech recebe a mesma cor do gabinete. Só vale com <see cref="LightingEnabled"/> ligado.</summary>
+    public bool KeyboardEnabled { get; set; }
+    /// <summary>Brilho só do teclado, de 0 a 1, aplicado sobre a cor do gabinete.</summary>
+    public double KeyboardBrightness { get; set; } = 1;
 }
 
 /// <summary>Leitura de um canal no ciclo: RPM do tach e duty lido de volta do chip (null = modo automático).</summary>

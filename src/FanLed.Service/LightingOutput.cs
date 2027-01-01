@@ -5,19 +5,29 @@ using FanLed.Hardware.Lhm;
 namespace FanLed.Service;
 
 /// <summary>
-/// Cor térmica no LampArray da placa e, no mesmo ciclo, na RAM Kingston Fury.
-/// A RAM é outro controlador: se ela falhar, o gabinete continua com a cor.
+/// Cor térmica no LampArray da placa e, no mesmo ciclo, na RAM Kingston Fury e no teclado (se ligado).
+/// RAM e teclado são outros controladores: se um falhar, o gabinete continua com a cor.
 /// </summary>
 public sealed class LightingOutput : ILightOutput, IDisposable
 {
-    private readonly LampArrayLightOutput _lamps = new();
+    private readonly LampArrayLightOutput _lamps = LampArrayLightOutput.Board();
+    private readonly KeyboardWorker _keyboard;
     private readonly FuryRamController _ram = new();
     private readonly Action<string> _log;
     private bool _ramReady;
     private int _ramFailures;
     private DateTime _ramRetryAt = DateTime.MaxValue;
 
-    public LightingOutput(Action<string> log) => _log = log;
+    public LightingOutput(Action<string> log)
+    {
+        _log = log;
+        var keyboard = LampArrayLightOutput.Keyboard();
+        _keyboard = new KeyboardWorker(keyboard, log, keyboard.HeldByPreviousRun);
+    }
+
+    public string KeyboardMessage => _keyboard.Message;
+
+    public void ConfigureKeyboard(bool enabled, double brightness) => _keyboard.Configure(enabled, brightness);
 
     public string? RecoverFromPreviousRun()
     {
@@ -42,8 +52,12 @@ public sealed class LightingOutput : ILightOutput, IDisposable
         TakeRam();
     }
 
-    /// <summary>Só a placa: a RAM é outro controlador, que o Windows não devolve ao modo autônomo.</summary>
-    public void Reassert() => _lamps.Reassert();
+    /// <summary>Placa e teclado: a RAM é outro controlador, que o Windows não devolve ao modo autônomo.</summary>
+    public void Reassert()
+    {
+        _keyboard.Reassert();
+        _lamps.Reassert();
+    }
 
     private void TakeRam()
     {
@@ -70,6 +84,7 @@ public sealed class LightingOutput : ILightOutput, IDisposable
     public void SetColor(Rgb color)
     {
         _lamps.SetColor(color);
+        _keyboard.SetColor(color);
         if (!_ramReady && DateTime.Now >= _ramRetryAt) TakeRam();
         if (!_ramReady) return;
         try { _ram.SetColor(color.R, color.G, color.B); }
@@ -84,6 +99,7 @@ public sealed class LightingOutput : ILightOutput, IDisposable
 
     public void Release()
     {
+        _keyboard.Release();
         if (_ramReady || _ram.Holding)
         {
             try { _ram.Release(); _log("RAM: efeito anterior restaurado"); }
@@ -94,5 +110,9 @@ public sealed class LightingOutput : ILightOutput, IDisposable
         _lamps.Release();
     }
 
-    public void Dispose() => _lamps.Dispose();
+    public void Dispose()
+    {
+        _keyboard.Dispose();
+        _lamps.Dispose();
+    }
 }

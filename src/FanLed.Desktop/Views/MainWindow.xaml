@@ -604,6 +604,20 @@
                                 </Border>
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
+                                        <TextBlock Text="Teclado" Style="{StaticResource H2}"/>
+                                        <DockPanel Background="Transparent" ToolTip="Teclado Logitech com Iluminação Dinâmica (G915 X). Vale na hora, para todos os perfis. No arco-íris e na respiração, o teclado fica com o efeito do G HUB.">
+                                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding KeyboardSyncEnabled}" AutomationProperties.Name="Sincronizar teclado"/>
+                                            <TextBlock Text="Sincronizar teclado com o gabinete" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                        <DockPanel Margin="0,10,0,0" IsEnabled="{Binding KeyboardSyncEnabled}">
+                                            <ComboBox DockPanel.Dock="Right" Width="100" ItemsSource="{Binding KeyboardBrightnessOptions}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding KeyboardBrightness}" AutomationProperties.Name="Brilho do teclado"/>
+                                            <TextBlock Text="Brilho do teclado" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0" Text="{Binding KeyboardText}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
                                         <TextBlock Text="Alertas" Style="{StaticResource H2}"/>
                                         <DockPanel ToolTip="Em temperatura crítica ou falha de sensor, a cor de alerta passa na frente do modo escolhido." Background="Transparent">
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding CriticalAlert}" AutomationProperties.Name="Mostrar alerta de temperatura crítica"/>

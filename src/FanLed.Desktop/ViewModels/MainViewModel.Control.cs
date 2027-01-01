@@ -104,6 +104,47 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>O teclado Logitech acompanha a cor do gabinete (quem escreve é o serviço).</summary>
+    public bool KeyboardSyncEnabled
+    {
+        get => _controlConfig.KeyboardEnabled;
+        set
+        {
+            if (value == _controlConfig.KeyboardEnabled) return;
+            ReloadConfigFromDisk();
+            _controlConfig.KeyboardEnabled = value;
+            SaveControlConfig();
+            SendControl(ControlRequestKind.Reload);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(KeyboardText));
+        }
+    }
+
+    public IReadOnlyList<Option<double>> KeyboardBrightnessOptions { get; } =
+        [new(1, "100%"), new(0.75, "75%"), new(0.5, "50%"), new(0.25, "25%")];
+    public double KeyboardBrightness
+    {
+        get => _controlConfig.KeyboardBrightness;
+        set
+        {
+            if (value == _controlConfig.KeyboardBrightness) return;
+            ReloadConfigFromDisk();
+            _controlConfig.KeyboardBrightness = value;
+            SaveControlConfig();
+            SendControl(ControlRequestKind.Reload);
+            OnPropertyChanged();
+        }
+    }
+
+    public string KeyboardText => _controlStatus switch
+    {
+        null => "Sem resposta do serviço",
+        { KeyboardMessage: null } => "O serviço instalado ainda não controla o teclado (precisa da versão 1.7.0 ou mais nova).",
+        _ when !KeyboardSyncEnabled => "Teclado com o efeito do G HUB",
+        { LightingEnabled: false } => "Ligue \"Controlar as luzes\" na Visão geral para o teclado acompanhar.",
+        { } s => "Teclado " + s.KeyboardMessage,
+    };
+
     public string LightingServiceText => _controlStatus switch
     {
         null => "Serviço de controle não encontrado: as luzes ficam com o efeito da placa.",
@@ -244,6 +285,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(ControlServiceText));
         OnPropertyChanged(nameof(ControlServiceOnline));
         OnPropertyChanged(nameof(LightingServiceText));
+        OnPropertyChanged(nameof(KeyboardText));
         OnPropertyChanged(nameof(HardwareColorBrush));
         OnPropertyChanged(nameof(HardwareColorText));
     }

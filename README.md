@@ -3,12 +3,23 @@
 Monitoramento térmico, curvas por componente (máximo das demandas) e iluminação térmica para a máquina
 Ryzen 5 9600X · X870E AORUS MASTER · RTX 5070 Ti · NZXT H9 Elite · MSI A15 360 · hub MSI EZ120.
 
-**Versão 1.6.1.** App em C# + .NET 10 + WPF e um serviço do Windows que controla ventoinhas e luzes, mesmo com o app
+**Versão 1.7.0.** App em C# + .NET 10 + WPF e um serviço do Windows que controla ventoinhas e luzes, mesmo com o app
 fechado. O plano original está em [`planejamento-2026-12-04/plano.html`](planejamento-2026-12-04/plano.html).
 
 > **Segurança:** o app não escreve em hardware. Só o serviço escreve, e apenas nos conectores aprovados em ensaio e
 > marcados em `control.json`. A bomba (CPU_OPT) fica sempre com a BIOS. Parar o serviço, falhar ou suspender devolve
 > tudo ao modo da BIOS.
+
+### Novidades da 1.7.0
+
+- **Teclado sincronizado:** o teclado Logitech G915 X TKL recebe a mesma cor do gabinete e da RAM, com alerta piscante e
+  brilho próprio. Liga em **Iluminação → Sincronizar teclado** (vem desligado) e depende de "Controlar as luzes".
+  No arco-íris e na respiração, ou com a opção desligada, a luz volta para o G HUB.
+- **Como funciona:** o serviço escreve no LampArray que a Logitech expõe ao Windows (`046D:40B6`, 93 LEDs), pelo
+  `logi_lamparray_service` instalado com o G HUB. Roda em thread própria: um teclado dormindo ou sem resposta não atrasa as
+  ventoinhas e é tentado de novo a cada 30 s. A cor só é reenviada quando muda ou a cada 10 s.
+- **Cuidado conhecido:** o serviço nunca lê o modo autônomo do teclado; ele parou de responder logo depois dessa leitura.
+- **Ainda não medido:** retorno depois de o teclado dormir ou reconectar, e gasto de bateria.
 
 ### Novidades da 1.6.1
 
@@ -49,7 +60,7 @@ Instalar para o usuário atual (sem administrador): copia para `%LOCALAPPDATA%\P
 cria o atalho **Menu Iniciar → Fan & LED Control** e guarda a versão anterior para rollback.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\dist\FanLedControl-1.6.1-win-x64\instalar.ps1
+powershell -ExecutionPolicy Bypass -File .\dist\FanLedControl-1.7.0-win-x64\instalar.ps1
 ```
 
 - Voltar para a versão anterior: `instalar.ps1 -Reverter`. Remover: `desinstalar.ps1` (dados só com `-RemoverDados`).
@@ -119,7 +130,7 @@ Dados do usuário: `%LOCALAPPDATA%\FanLedControl\` (`profiles/*.json`, `settings
 | Histórico SQLite WAL, fila limitada, retenção 24 h, teto 1 GB, eventos (§19) | ✅ |
 | Relatório de capacidade sem escrita (fase 0) | ✅ `FanLed.Probe` |
 | Mapa candidato X870 AORUS (IT8696E/IT87952E) com nomes de header, bomba pela faixa de RPM do A15 | ✅ `BoardMaps.cs` |
-| Testes: exemplos numéricos da §8, falhas de sensor, rampas, histerese, armazenamento, mapa da máquina, conversão do histórico, perfis antigos | ✅ 164 testes |
+| Testes: exemplos numéricos da §8, falhas de sensor, rampas, histerese, armazenamento, mapa da máquina, conversão do histórico, perfis antigos | ✅ 178 testes |
 
 ## Achados na máquina real (probe de 04/12/2026)
 

@@ -118,11 +118,13 @@ public static class LampLayout
 /// <summary>
 /// Acesso a um LampArray HID (página 0x59). As leituras (atributos, pedido de atributos por LED, modo autônomo)
 /// não mudam as luzes. As únicas escritas são <see cref="SetAutonomous"/> e <see cref="SetAllLamps"/>, usadas
-/// só no ensaio supervisionado aprovado; o inventário (<c>--rgb</c>) nunca as chama.
+/// pelo serviço e pelo ensaio supervisionado; o inventário (<c>--rgb</c>) nunca as chama.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class LampArrayReader : IDisposable
 {
+    public const ushort LogitechVendorId = 0x046D;
+    private const uint KeyboardKind = 1;
     private const int HidpFeature = 2;
     private const int HidpStatusSuccess = 0x00110000;
 
@@ -141,6 +143,29 @@ public sealed class LampArrayReader : IDisposable
     {
         var target = HidInventory.List(vendorId, productId).FirstOrDefault(c => c.UsagePage == LampUsage.Page && c.Usage == LampUsage.LampArray);
         if (target is null) { message = "nenhuma coleção LampArray (0x59/0x01)"; return null; }
+        return Open(target, out message);
+    }
+
+    /// <summary>
+    /// Abre o teclado da Logitech (tipo 1 nos atributos). Não chama <see cref="ReadAutonomous"/>: no G915 X o teclado
+    /// deixou de responder logo depois dessa leitura (31/12/2026).
+    /// </summary>
+    public static LampArrayReader? OpenLogitechKeyboard(out string message)
+    {
+        message = "teclado não encontrado (desligado ou dormindo?)";
+        foreach (var target in HidInventory.LampArrays(LogitechVendorId))
+        {
+            var dev = Open(target, out var why);
+            if (dev is null) { message = why; continue; }
+            try { if (dev.ReadAttributes().Kind == KeyboardKind) { message = "ok"; return dev; } }
+            catch (Exception ex) { message = ex.Message; }
+            dev.Dispose();
+        }
+        return null;
+    }
+
+    private static LampArrayReader? Open(HidCollection target, out string message)
+    {
         var h = Native.Open(target.Path, Native.GenericRead | Native.GenericWrite);
         if (h.IsInvalid)
         {

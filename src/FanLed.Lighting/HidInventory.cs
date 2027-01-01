@@ -32,6 +32,24 @@ public static class HidInventory
         }
         return result;
     }
+
+    /// <summary>
+    /// LampArrays de um fabricante pelo VID do próprio dispositivo. Os virtuais (VHF, como os que a Logitech cria para os
+    /// teclados sem fio) não trazem VID/PID no caminho, então <see cref="List"/> não os encontra.
+    /// </summary>
+    public static IReadOnlyList<HidCollection> LampArrays(ushort vendorId)
+    {
+        var result = new List<HidCollection>();
+        foreach (var path in Native.HidInterfacePaths())
+        {
+            using var h = Native.Open(path, access: 0);
+            if (h.IsInvalid || Native.Ids(h) is not { } ids || ids.VendorId != vendorId) continue;
+            if (Native.Caps(h) is not { UsagePage: LampUsage.Page, Usage: LampUsage.LampArray } c) continue;
+            result.Add(new(path, ids.VendorId, ids.ProductId, c.UsagePage, c.Usage, c.InputReportByteLength, c.OutputReportByteLength,
+                c.FeatureReportByteLength, Native.Product(h), null));
+        }
+        return result;
+    }
 }
 
 /// <summary>
@@ -110,6 +128,10 @@ internal static class Native
     [StructLayout(LayoutKind.Sequential)]
     private struct SpDeviceInterfaceData { public int CbSize; public Guid InterfaceClassGuid; public int Flags; public IntPtr Reserved; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HiddAttributes { public int Size; public ushort VendorId, ProductId, VersionNumber; }
+
+    [DllImport("hid.dll", SetLastError = true)] private static extern bool HidD_GetAttributes(SafeFileHandle h, ref HiddAttributes attributes);
     [DllImport("hid.dll")] private static extern void HidD_GetHidGuid(out Guid guid);
     [DllImport("hid.dll", SetLastError = true)] private static extern bool HidD_GetPreparsedData(SafeFileHandle h, out IntPtr data);
     [DllImport("hid.dll")] private static extern bool HidD_FreePreparsedData(IntPtr data);
@@ -137,6 +159,12 @@ internal static class Native
         if (!HidD_GetPreparsedData(h, out var data)) return null;
         try { return HidP_GetCaps(data, out var caps) == 0x00110000 ? caps : null; } // HIDP_STATUS_SUCCESS
         finally { HidD_FreePreparsedData(data); }
+    }
+
+    public static (ushort VendorId, ushort ProductId)? Ids(SafeFileHandle h)
+    {
+        var a = new HiddAttributes { Size = Marshal.SizeOf<HiddAttributes>() };
+        return HidD_GetAttributes(h, ref a) ? (a.VendorId, a.ProductId) : null;
     }
 
     public static string? Product(SafeFileHandle h)

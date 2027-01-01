@@ -181,9 +181,10 @@ public sealed class ControlLoop : IDisposable
     private void ApplyConfig(ControlConfig cfg)
     {
         _supervisor.Reconfigure(cfg);
+        _lightOutput.ConfigureKeyboard(cfg.KeyboardEnabled, cfg.KeyboardBrightness);
         _log.Write($"Configuração: controle {(cfg.Enabled ? "LIGADO" : "desligado")}, grupos [{string.Join(", ", cfg.Groups)}], " +
                    $"cedidos pelo dono externo [{string.Join(", ", cfg.ReleasedByExternalOwner)}], " +
-                   $"luzes {(cfg.LightingEnabled ? "LIGADAS" : "com a placa")}");
+                   $"luzes {(cfg.LightingEnabled ? "LIGADAS" : "com a placa")}, teclado {(cfg.KeyboardEnabled ? "sincronizado" : "com o G HUB")}");
     }
 
     /// <summary>Um ciclo do laço. Chamado a cada 1 s pelo host.</summary>
@@ -311,7 +312,8 @@ public sealed class ControlLoop : IDisposable
             return new ControlServiceStatus(ControlProtocol.Version, typeof(ControlLoop).Assembly.GetName().Version?.ToString(3) ?? "?",
                 StartedAt, _lastCycle, cfg.Enabled, cfg.Groups, _profile?.Name, _cpuTemp,
                 _paused ? "pausado (suspensão)" : _message, _supervisor.Status, _otherFan,
-                cfg.LightingEnabled, _lights.Message, _lights.LastColor is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : null, _profile?.Version);
+                cfg.LightingEnabled, _lights.Message, _lights.LastColor is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : null, _profile?.Version,
+                _lightOutput.KeyboardMessage);
         }
     }
 

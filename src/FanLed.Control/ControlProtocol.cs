@@ -55,4 +55,5 @@ public sealed record ControlServiceStatus(
     bool LightingEnabled = false,
     string? LightingMessage = null,
     string? LightingColorHex = null,
-    int? ProfileVersion = null);
+    int? ProfileVersion = null,
+    string? KeyboardMessage = null);
