@@ -152,6 +152,7 @@ public class LightingColorCorrectionTests
     private sealed class CaptureOutput(List<Rgb> sent) : FanLed.Control.ILightOutput
     {
         public void TakeControl() { }
+        public void Reassert() { }
         public void SetColor(Rgb color) => sent.Add(color);
         public void Release() { }
     }

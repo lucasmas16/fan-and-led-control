@@ -8,6 +8,8 @@ public interface ILightOutput
 {
     /// <summary>Tira a placa do modo autônomo (programa no controle).</summary>
     void TakeControl();
+    /// <summary>Repete a saída do modo autônomo com o controle já assumido (a placa não informa em que modo está).</summary>
+    void Reassert();
     void SetColor(Rgb color);
     /// <summary>Devolve as luzes ao efeito da própria placa (modo autônomo).</summary>
     void Release();
@@ -32,11 +34,27 @@ public sealed class LightingSupervisor(ILightOutput output, Action<string> log)
 {
     public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
+    /// <summary>De quanto em quanto tempo o comando de assumir é repetido: limita quanto dura um arco-íris indevido.</summary>
+    public static readonly TimeSpan ReassertInterval = TimeSpan.FromSeconds(30);
+    /// <summary>Depois de uma troca de sessão, repete a cada ciclo por este tempo (o Windows pode mexer na placa depois do aviso).</summary>
+    public static readonly TimeSpan SessionChangeWindow = TimeSpan.FromSeconds(10);
+
     private TimeSpan _retryAt;
+    private TimeSpan _reassertAt;
+    private TimeSpan _sessionUntil = TimeSpan.MinValue;
 
     public LightState State { get; private set; } = LightState.Board;
     public Rgb? LastColor { get; private set; }
     public string Message { get; private set; } = "luzes com a placa";
+
+    /// <summary>
+    /// O Windows trocou de sessão (área de trabalho remota, bloqueio, logon). Nessa hora ele pode devolver a placa ao
+    /// modo autônomo sem que nenhuma escrita falhe.
+    /// </summary>
+    public void SessionChanged(TimeSpan now)
+    {
+        if (State == LightState.Controlled) _sessionUntil = now + SessionChangeWindow;
+    }
 
     /// <summary>Um ciclo: decide se a luz fica com a placa ou recebe a cor do quadro.</summary>
     public void Step(TimeSpan now, bool enabled, LightingSettings? settings, LightingFrame? frame)
@@ -67,7 +85,13 @@ public sealed class LightingSupervisor(ILightOutput output, Action<string> log)
             {
                 output.TakeControl();
                 State = LightState.Controlled;
+                _reassertAt = now + ReassertInterval;
                 log("Luzes: serviço no controle (cor térmica)");
+            }
+            else if (now >= _reassertAt || now < _sessionUntil)
+            {
+                output.Reassert();
+                _reassertAt = now + ReassertInterval;
             }
             output.SetColor(ThermalColorMapper.LedCorrect(frame.Color, settings.LedGamma));
             LastColor = frame.Color;

@@ -27,6 +27,7 @@ public sealed class ControlLoop : IDisposable
     private List<SensorBinding> _bindings = [];
     private DateTime _configStamp, _settingsStamp, _profileStamp;
     private volatile bool _paused;
+    private volatile string? _sessionChange;
     private DateTimeOffset? _lastCycle;
     private double? _cpuTemp;
     private string _message = "iniciando";
@@ -226,6 +227,11 @@ public sealed class ControlLoop : IDisposable
     {
         try
         {
+            if (Interlocked.Exchange(ref _sessionChange, null) is { } change)
+            {
+                if (_lights.State == LightState.Controlled) _log.Write($"Luzes: troca de sessão do Windows ({change}); reassumindo a placa");
+                _lights.SessionChanged(now);
+            }
             var frame = _mapper?.Frame(result, snapshot, now, _profile?.AllowUnverifiedInputs ?? true);
             _lights.Step(now, _supervisor.Config.LightingEnabled, _profile?.Lighting, frame);
         }
@@ -373,6 +379,9 @@ public sealed class ControlLoop : IDisposable
             _log.Write("Retomada: hardware reidentificado");
         }
     }
+
+    /// <summary>Troca de sessão do Windows: só marca o aviso (sem o _gate); o próximo ciclo reassume as luzes.</summary>
+    public void SessionChanged(string change) => _sessionChange = change;
 
     public void ReleaseAll(string reason)
     {

@@ -11,7 +11,13 @@ public class LightingSupervisorTests
     {
         public List<string> Calls { get; } = [];
         public bool FailNextColor { get; set; }
+        public bool FailNextReassert { get; set; }
         public void TakeControl() => Calls.Add("take");
+        public void Reassert()
+        {
+            if (FailNextReassert) { FailNextReassert = false; throw new IOException("USB desconectado"); }
+            Calls.Add("reassert");
+        }
         public void SetColor(Rgb color)
         {
             if (FailNextColor) { FailNextColor = false; throw new IOException("USB desconectado"); }
@@ -103,6 +109,49 @@ public class LightingSupervisorTests
         sup.Release("suspensão");
         sup.Release("serviço encerrado");
         Assert.Single(output.Calls, "release");
+    }
+
+    [Fact]
+    public void Reasserts_control_periodically_before_the_color()
+    {
+        var (sup, output, log) = Create();
+        for (int s = 0; s <= 60; s++) sup.Step(S(s), true, Thermal, Frame(200));
+        Assert.Equal(2, output.Calls.Count(c => c == "reassert")); // 30 s e 60 s
+        Assert.Equal(["reassert", "color 200,0,0"], output.Calls.TakeLast(2));
+        Assert.Single(output.Calls, "take");
+        Assert.Single(log); // repetição de rotina não enche o log
+    }
+
+    [Fact]
+    public void Session_change_reasserts_every_cycle_for_a_short_window()
+    {
+        var (sup, output, _) = Create();
+        sup.Step(S(0), true, Thermal, Frame(200));
+        sup.SessionChanged(S(1));
+        for (int s = 1; s <= 25; s++) sup.Step(S(s), true, Thermal, Frame(200));
+        Assert.Equal(10, output.Calls.Count(c => c == "reassert")); // ciclos de 1 s a 10 s
+    }
+
+    [Fact]
+    public void Session_change_never_writes_when_board_owns_lights()
+    {
+        var (sup, output, _) = Create();
+        sup.SessionChanged(S(0));
+        sup.Step(S(1), enabled: false, Thermal, Frame(200));
+        sup.Step(S(2), true, new LightingSettings { Effect = LightingEffect.Rainbow }, Frame(200));
+        Assert.Empty(output.Calls);
+    }
+
+    [Fact]
+    public void Reassert_failure_is_handled_like_a_write_failure()
+    {
+        var (sup, output, _) = Create();
+        sup.Step(S(0), true, Thermal, Frame(200));
+        output.FailNextReassert = true;
+        sup.Step(LightingSupervisor.ReassertInterval, true, Thermal, Frame(200));
+        Assert.Equal(LightState.Faulted, sup.State);
+        sup.Step(LightingSupervisor.ReassertInterval + LightingSupervisor.RetryDelay, true, Thermal, Frame(200));
+        Assert.Equal(["release", "take", "color 200,0,0"], output.Calls.TakeLast(3));
     }
 
     [Fact]

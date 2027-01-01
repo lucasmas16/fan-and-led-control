@@ -40,6 +40,8 @@ public sealed class LampArrayLightOutput : ILightOutput, IDisposable
         try { File.WriteAllText(MarkerPath, DateTimeOffset.Now.ToString("O")); } catch { }
     }
 
+    public void Reassert() => Run(d => d.SetAutonomous(false));
+
     public void SetColor(Rgb color) => Run(d => d.SetAllLamps(_lampCount, color.R, color.G, color.B));
 
     public void Release()

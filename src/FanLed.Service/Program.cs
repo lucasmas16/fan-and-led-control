@@ -29,12 +29,13 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
     try { current?.ReleaseAll("exceção não tratada"); } catch { }
 };
 
-int RunLoop(ManualResetEventSlim stop, Action<Action<string>> registerPower)
+int RunLoop(ManualResetEventSlim stop, Action<Action<string>> registerPower, Action<Action<string>> registerSession)
 {
     log.Write($"Serviço iniciado ({(console ? "console" : "Windows")}, dados em {AppPaths.Root})");
     using var loop = new ControlLoop(log);
     current = loop;
     registerPower(evt => { if (evt == "suspend") loop.Suspend(); else loop.Resume(); });
+    registerSession(loop.SessionChanged);
     using var pipe = new PipeServer(loop, log);
     pipe.Start();
     var deadline = seconds is int s ? DateTime.UtcNow.AddSeconds(s) : DateTime.MaxValue;
@@ -56,7 +57,7 @@ if (console)
 {
     var stop = new ManualResetEventSlim();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Set(); };
-    return RunLoop(stop, _ => { });
+    return RunLoop(stop, _ => { }, _ => { });
 }
 
 if (!WindowsServiceHost.Run(RunLoop, ex => log.Write("Serviço interrompido por erro: " + ex)))

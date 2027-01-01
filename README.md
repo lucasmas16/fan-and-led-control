@@ -3,12 +3,19 @@
 Monitoramento térmico, curvas por componente (máximo das demandas) e iluminação térmica para a máquina
 Ryzen 5 9600X · X870E AORUS MASTER · RTX 5070 Ti · NZXT H9 Elite · MSI A15 360 · hub MSI EZ120.
 
-**Versão 1.6.0.** App em C# + .NET 10 + WPF e um serviço do Windows que controla ventoinhas e luzes, mesmo com o app
+**Versão 1.6.1.** App em C# + .NET 10 + WPF e um serviço do Windows que controla ventoinhas e luzes, mesmo com o app
 fechado. O plano original está em [`planejamento-2026-12-04/plano.html`](planejamento-2026-12-04/plano.html).
 
 > **Segurança:** o app não escreve em hardware. Só o serviço escreve, e apenas nos conectores aprovados em ensaio e
 > marcados em `control.json`. A bomba (CPU_OPT) fica sempre com a BIOS. Parar o serviço, falhar ou suspender devolve
 > tudo ao modo da BIOS.
+
+### Novidades da 1.6.1
+
+- **Luzes presas no arco-íris:** o serviço só tirava a placa do modo autônomo ao assumir o controle. Se algo religasse
+  esse modo, as escritas de cor continuavam sem erro e o app mostrava a cor térmica com o gabinete em arco-íris.
+  Gatilho provável, não comprovado: trocas de sessão do Windows, como a Área de Trabalho Remota. Agora o comando é
+  repetido a cada 30 s e, por 10 s, a cada ciclo depois de uma troca de sessão do Windows, que fica anotada no log.
 
 ### Novidades da 1.6.0
 
@@ -42,7 +49,7 @@ Instalar para o usuário atual (sem administrador): copia para `%LOCALAPPDATA%\P
 cria o atalho **Menu Iniciar → Fan & LED Control** e guarda a versão anterior para rollback.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\dist\FanLedControl-1.6.0-win-x64\instalar.ps1
+powershell -ExecutionPolicy Bypass -File .\dist\FanLedControl-1.6.1-win-x64\instalar.ps1
 ```
 
 - Voltar para a versão anterior: `instalar.ps1 -Reverter`. Remover: `desinstalar.ps1` (dados só com `-RemoverDados`).

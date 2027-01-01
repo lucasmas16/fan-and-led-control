@@ -42,6 +42,9 @@ public sealed class LightingOutput : ILightOutput, IDisposable
         TakeRam();
     }
 
+    /// <summary>Só a placa: a RAM é outro controlador, que o Windows não devolve ao modo autônomo.</summary>
+    public void Reassert() => _lamps.Reassert();
+
     private void TakeRam()
     {
         try
